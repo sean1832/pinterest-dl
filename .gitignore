@@ -8,6 +8,7 @@ venv
 dist
 output
 .vscode
+.*idea/
 
 # Dump directory for API requests/responses (may contain sensitive data)
 .dump/
