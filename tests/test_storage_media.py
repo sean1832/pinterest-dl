@@ -49,7 +49,7 @@ class TestPruneLocal:
         media.was_skipped = True
 
         assert prune_local(media, (512, 512)) is False
-        assert media.local_path.exists()
+        assert (tmp_path / "pin.jpg").exists()
 
     def test_keeps_media_without_resolution(self, tmp_path):
         media = _local_media(tmp_path, None)

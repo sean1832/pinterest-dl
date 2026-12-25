@@ -10,10 +10,9 @@ from unittest.mock import patch
 
 import pytest
 
-from pinterest_dl import PinterestDL
+from pinterest_dl import PinterestDL, PlaywrightScraper
 from pinterest_dl.domain.media import PinterestMedia
 from pinterest_dl.download.http_client import HttpClient
-from pinterest_dl.scrapers import PlaywrightScraper
 
 
 class TestPlaywrightImports:

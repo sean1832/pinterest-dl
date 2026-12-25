@@ -206,6 +206,21 @@ class TestDownloadCommand:
 PIN_URL = "https://www.pinterest.com/pin/1/"
 
 
+def _two_pins() -> list[PinterestMedia]:
+    pins = []
+    for pin_id in (1, 2):
+        pins.append(
+            PinterestMedia(
+                id=pin_id,
+                src=f"https://i.pinimg.com/originals/{pin_id}.jpg",
+                alt="new caption",
+                origin=None,
+                resolution=(800, 1200),
+            )
+        )
+    return pins
+
+
 class TestExistingFiles:
     """Every download command skips existing files unless --overwrite is set."""
 
@@ -213,27 +228,13 @@ class TestExistingFiles:
     def offline_pinterest(self) -> Generator[None]:
         """Pinterest that always returns pins 1 and 2."""
 
-        def two_pins(*_args: object, **_kwargs: object) -> list[PinterestMedia]:
-            pins = []
-            for pin_id in (1, 2):
-                pins.append(
-                    PinterestMedia(
-                        id=pin_id,
-                        src=f"https://i.pinimg.com/originals/{pin_id}.jpg",
-                        alt="new caption",
-                        origin=None,
-                        resolution=(800, 1200),
-                    )
-                )
-            return pins
-
         def download_blob(url: str, output_path: Path, chunk_size: int) -> None:
             output_path.write_text("new")
 
         with (
-            patch.object(ApiScraper, "scrape", side_effect=two_pins),
-            patch.object(ApiScraper, "related", side_effect=two_pins),
-            patch.object(ApiScraper, "search", side_effect=two_pins),
+            patch.object(ApiScraper, "scrape", return_value=_two_pins()),
+            patch.object(ApiScraper, "related", return_value=_two_pins()),
+            patch.object(ApiScraper, "search", return_value=_two_pins()),
             patch.object(HttpClient, "download_blob", side_effect=download_blob),
         ):
             yield
@@ -252,8 +253,7 @@ class TestExistingFiles:
         """Run a command and return its stdout and stderr."""
         if command == ["download"]:
             cache_path = output_dir.parent / "cache.json"
-            pins = ApiScraper.scrape(None, PIN_URL, 2)
-            cache_path.write_text(json.dumps([pin.to_dict() for pin in pins]))
+            cache_path.write_text(json.dumps([pin.to_dict() for pin in _two_pins()]))
             command = ["download", str(cache_path)]
 
         argv = ["pinterest-dl", *command, "-o", str(output_dir), "--caption", "txt", *flags]
