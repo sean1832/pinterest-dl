@@ -138,7 +138,3 @@ images = PinterestDL.with_api().search_and_download(
 如果本工具节省了你的时间，欢迎[请我喝杯咖啡](https://www.buymeacoffee.com/zekezhang)。
 
 <a href="https://www.buymeacoffee.com/zekezhang" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" style="height: 40px !important;width: 145px !important;" ></a>
-
----
-
-[sean1832](https://github.com/sean1832) 开发。与 Pinterest 官方无关，所有商标归各自所有者所有。

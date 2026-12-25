@@ -142,7 +142,3 @@ Licensed under the Apache 2.0 License. See [LICENSE](https://github.com/sean1832
 If this tool saved you time, you can [buy me a coffee](https://www.buymeacoffee.com/zekezhang).
 
 <a href="https://www.buymeacoffee.com/zekezhang" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" style="height: 40px !important;width: 145px !important;" ></a>
-
----
-
-Made by [sean1832](https://github.com/sean1832). Not affiliated with Pinterest; all trademarks are property of their respective owners.
