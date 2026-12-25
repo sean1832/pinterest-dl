@@ -138,11 +138,11 @@ def add_captions_to_file(
             continue
 
         if extension == "json":
-            with open(caption_path, "w") as f:
+            with open(caption_path, "w", encoding="utf-8") as f:
                 f.write(json.dumps(img.to_dict(), indent=4))
         elif extension == "txt":
             if img.alt:
-                with open(caption_path, "w") as f:
+                with open(caption_path, "w", encoding="utf-8") as f:
                     f.write(img.alt)
             else:
                 if verbose:
