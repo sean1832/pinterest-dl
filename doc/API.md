@@ -51,7 +51,7 @@ images = PinterestDL.with_api(
     download_streams=True,  # Download video streams if available (default: False)
     min_resolution=(512, 512),  # Minimum resolution for images (width, height) (default: None) - requires pillow
     cache_path="art.json",  #  Path to cache scraped data as json (default: None)
-    caption="txt",  # Caption format for downloaded images: 'txt' for alt text in separate files, 'json' for full image data in seperate file, 'metadata' embeds in image files (requires pyexiv2), 'none' for no captions
+    caption="txt",  # Caption format for downloaded images: 'txt' for alt text in separate files, 'json' for full image data in separate file, 'metadata' embeds in image files (requires pyexiv2), 'none' for no captions
     delay=0.4,  # Delay between requests (default: 0.2)
 )
 ```
@@ -77,7 +77,7 @@ images = PinterestDL.with_api(
     download_streams=True,  # Download video stream if available (default: False)
     min_resolution=(512, 512),  # Minimum resolution for images (width, height) (default: None) - requires pillow
     cache_path="art.json",  #  Path to cache scraped data as json (default: None)
-    caption="txt",  # Caption format for downloaded images: 'txt' for alt text in separate files, 'json' for full image data in seperate file, 'metadata' embeds in image files (requires pyexiv2), 'none' for no captions
+    caption="txt",  # Caption format for downloaded images: 'txt' for alt text in separate files, 'json' for full image data in separate file, 'metadata' embeds in image files (requires pyexiv2), 'none' for no captions
     delay=0.4,  # Delay between requests (default: 0.2)
 )
 ```
@@ -151,6 +151,7 @@ Use these examples if you need more granular control over scraping and downloadi
 import json
 
 from pinterest_dl import PinterestDL
+from pinterest_dl.scrapers import operations
 
 # 1. Initialize PinterestDL with API and scrape media
 # Pin URLs return the pin itself, then fill the rest of `num` with related pins.
@@ -164,7 +165,7 @@ scraped_medias = PinterestDL.with_api().scrape(
 # 2. Download Media
 # Download media to a specified directory
 output_dir = "images/art"
-downloaded_items = PinterestDL.download_media(
+downloaded_items = operations.download_media(
     media=scraped_medias, 
     output_dir=output_dir, 
     download_streams=True # Download video streams if available; otherwise download images only.
@@ -179,11 +180,11 @@ with open("art.json", "w") as f:
 
 # 4. Add Alt Text as Metadata (Optional)
 # Extract `alt` text from media and set it as metadata in the downloaded files
-PinterestDL.add_captions_to_meta(images=downloaded_items)
+operations.add_captions_to_meta(images=downloaded_items)
 
 # 5. Add Alt Text as text file (Optional)
 # Extract `alt` text from media and save it as a text file in the downloaded directory
-PinterestDL.add_captions_to_file(downloaded_items, output_dir, extension="txt")
+operations.add_captions_to_file(downloaded_items, output_dir, extension="txt")
 ```
 
 > [!NOTE]
@@ -217,6 +218,7 @@ Playwright is the default browser automation backend, offering faster and more r
 import json
 
 from pinterest_dl import PinterestDL
+from pinterest_dl.scrapers import operations
 
 # 1. Initialize PinterestDL with Browser (Playwright - default)
 scraped_medias = PinterestDL.with_browser(
@@ -237,7 +239,7 @@ with open("art.json", "w") as f:
 # 3. Download Media
 # Download media to a specified directory
 output_dir = "images/art"
-downloaded_media = PinterestDL.download_media(
+downloaded_media = operations.download_media(
     media=scraped_medias,
     output_dir=output_dir,
     download_streams=False,  # <- browser mode does not support video streams yet
@@ -245,13 +247,13 @@ downloaded_media = PinterestDL.download_media(
 
 # 4. Prune Media by Resolution (Optional)
 # Remove media that do not meet the minimum resolution criteria
-kept_media = PinterestDL.prune_images(images=downloaded_media, min_resolution=(200, 200))
+kept_media = operations.prune_images(images=downloaded_media, min_resolution=(200, 200))
 
 # 5. Add Alt Text as Metadata (Optional)
 # Extract `alt` text from media and set it as metadata in the downloaded files
-PinterestDL.add_captions_to_meta(images=kept_media)
+operations.add_captions_to_meta(images=kept_media)
 
 # 6. Add Alt Text as text file (Optional)
 # Extract `alt` text from media and save it as a text file in the downloaded directory
-PinterestDL.add_captions_to_file(kept_media, output_dir, extension="txt")
+operations.add_captions_to_file(kept_media, output_dir, extension="txt")
 ```

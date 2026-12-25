@@ -40,6 +40,7 @@ pinterest-dl login -o cookies.json
 | `--client [chromium/firefox]`     | Playwright 自动登录使用的浏览器（需要 `[browser]` 扩展包）      | `chromium`     |
 | `--headful`                       | 显示浏览器窗口（仅限 Playwright 模式）                          | -              |
 | `--incognito`                     | 启用无痕模式（仅限 Playwright 模式）                            | -              |
+| `--wait [秒]`                     | 登录后等待多久再保存 cookies（仅限 Playwright 模式）            | `10`           |
 | `--verbose`                       | 显示调试信息                                                    | -              |
 
 > [!NOTE]
@@ -76,7 +77,8 @@ cat urls.txt | pinterest-dl scrape -f - [选项]
 | `<url>`                              | Pinterest URL                                        | -              |
 | `-o`, `--output [目录]`              | 保存目录（不指定则输出到 stdout）                    | -              |
 | `-c`, `--cookies [文件]`             | cookies 文件路径                                     | `cookies.json` |
-| `-n`, `--num [数量]`                 | 最大下载数量                                         | `100`          |
+| `-n`, `--num [数量]`                 | 下载数量。对于 Pin 链接，返回该 Pin，并用相关 Pin 补足数量 | Pin 为 `1`，画板/分区为 `100` |
+| `--related-only`                     | 对于 Pin 链接，只下载相关 Pin（不含该 Pin 本身）；对画板/分区无效 | -              |
 | `-r`, `--resolution [宽x高]`         | 最低分辨率（如 `512x512`）                           | -              |
 | `--video`                            | 下载视频流（如可用）                                 | -              |
 | `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -              |
@@ -91,6 +93,7 @@ cat urls.txt | pinterest-dl scrape -f - [选项]
 | `--client [api/chromium/firefox]`    | 抓取方式                                             | `api`          |
 | `--headful`                          | 显示浏览器窗口（浏览器模式）                         | -              |
 | `--incognito`                        | 无痕模式（浏览器模式）                               | -              |
+| `--json`                             | 向 stdout 输出结构化 JSON，代替普通文本              | -              |
 | `--verbose`                          | 调试输出                                             | -              |
 
 ---
@@ -132,8 +135,8 @@ cat queries.txt | pinterest-dl search -f - [选项]
 | `--caption [txt/json/metadata/none]` | 标题保存格式                                         | `none`         |
 | `--ensure-cap`                       | 要求每张图都有 alt 文本                              | -              |
 | `--cap-from-title`                   | 使用图片标题作为说明                                 | -              |
-| `--debug`                            | 启用调试模式，将 API 请求/响应保存到 JSON 文件       | -              |
-| `--debug-dir [路径]`                 | 调试文件保存目录                                     | `debug`        |
+| `--dump [路径]` (**NEW**)            | 将 API 请求/响应导出到指定目录（默认：`.dump`）      | -              |
+| `--json`                             | 向 stdout 输出结构化 JSON，代替普通文本              | -              |
 | `--verbose`                          | 调试输出                                             | -              |
 
 
@@ -160,6 +163,7 @@ pinterest-dl download <缓存.json> [选项]
 | `--overwrite`                        | 替换已有的文件和标题（默认跳过） | -              |
 | `--caption [txt/json/metadata/none]` | 标题保存格式                                         | `none`           |
 | `--ensure-cap`                       | 要求每张图都有 alt 文本                              | -                |
+| `--json`                             | 向 stdout 输出结构化 JSON，代替普通文本              | -                |
 | `--verbose`                          | 调试输出                                             | -                |
 
 ---
