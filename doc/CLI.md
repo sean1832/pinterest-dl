@@ -37,6 +37,7 @@ pinterest-dl login -o cookies.json
 | `--client [chromium/firefox]`               | Playwright browser to use for automated login (requires `[browser]` extra)  | `chromium`     |
 | `--headful`                                 | Show browser window (Playwright only)                                       | -              |
 | `--incognito`                               | Use incognito mode (Playwright only)                                        | -              |
+| `--wait [seconds]`                          | Time to wait after login before saving cookies (Playwright only)            | `10`           |
 | `--verbose`                                 | Enable debug output                                                         | -              |
 
 > [!NOTE]

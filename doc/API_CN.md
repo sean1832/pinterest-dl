@@ -155,6 +155,7 @@ images = (
 ```python
 import json
 from pinterest_dl import PinterestDL
+from pinterest_dl.scrapers import operations
 
 # 1. 使用 API 初始化 PinterestDL 并抓取媒体
 scraped_medias = PinterestDL.with_api().scrape(
@@ -166,7 +167,7 @@ scraped_medias = PinterestDL.with_api().scrape(
 # 2. 下载媒体
 # 将媒体下载到指定目录
 output_dir = "images/art"
-downloaded_items = PinterestDL.download_media(
+downloaded_items = operations.download_media(
     media=scraped_medias, 
     output_dir=output_dir, 
     download_streams=True  # 下载视频流（如可用）；否则仅下载图片
@@ -180,11 +181,11 @@ with open("art.json", "w") as f:
 
 # 4. 将 Alt 文本添加为元数据（可选）
 # 从媒体中提取 `alt` 文本并将其设置为下载文件中的元数据
-PinterestDL.add_captions_to_meta(images=downloaded_items)
+operations.add_captions_to_meta(images=downloaded_items)
 
 # 5. 将 Alt 文本添加为文本文件（可选）
 # 从媒体中提取 `alt` 文本并将其保存为下载目录中的文本文件
-PinterestDL.add_captions_to_file(downloaded_items, output_dir, extension="txt")
+operations.add_captions_to_file(downloaded_items, output_dir, extension="txt")
 ```
 
 > [!NOTE]
@@ -219,6 +220,7 @@ Playwright 是默认的浏览器自动化后端，提供更快速、更可靠的
 ```python
 import json
 from pinterest_dl import PinterestDL
+from pinterest_dl.scrapers import operations
 
 # 1. 使用浏览器初始化 PinterestDL（Playwright - 默认）
 scraped_medias = PinterestDL.with_browser(
@@ -239,7 +241,7 @@ with open("art.json", "w") as f:
 # 3. 下载媒体
 # 将媒体下载到指定目录
 output_dir = "images/art"
-downloaded_media = PinterestDL.download_media(
+downloaded_media = operations.download_media(
     media=scraped_medias,
     output_dir=output_dir,
     download_streams=False,  # 浏览器模式暂不支持视频流
@@ -247,13 +249,13 @@ downloaded_media = PinterestDL.download_media(
 
 # 4. 按分辨率修剪媒体（可选）
 # 移除不符合最低分辨率标准的媒体
-kept_media = PinterestDL.prune_images(images=downloaded_media, min_resolution=(200, 200))
+kept_media = operations.prune_images(images=downloaded_media, min_resolution=(200, 200))
 
 # 5. 将 Alt 文本添加为元数据（可选）
 # 从媒体中提取 `alt` 文本并将其设置为下载文件中的元数据
-PinterestDL.add_captions_to_meta(images=kept_media)
+operations.add_captions_to_meta(images=kept_media)
 
 # 6. 将 Alt 文本添加为文本文件（可选）
 # 从媒体中提取 `alt` 文本并将其保存为下载目录中的文本文件
-PinterestDL.add_captions_to_file(kept_media, output_dir, extension="txt")
+operations.add_captions_to_file(kept_media, output_dir, extension="txt")
 ```
