@@ -159,14 +159,15 @@ medias = scraper.scrape(url, num=5)
 
 ### 3. Reporting Issues
 
-When reporting bugs, include dump files:
+Do not attach dump files to a public issue. When you use cookies, the `Cookie` request header holds your login session in plain text.
+
+Paste the output of `--verbose` instead:
 
 ```bash
-# Generate dump files
-pinterest-dl scrape <URL> --dump
-
-# Check .dump/ directory and attach relevant files to your GitHub issue
+pinterest-dl scrape <URL> --verbose
 ```
+
+If a maintainer asks for part of a dump file, first remove the `Cookie` request header and any `Set-Cookie` response header.
 
 ### 4. Development and Testing
 

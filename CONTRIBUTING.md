@@ -5,7 +5,8 @@ Thank you for your interest in contributing to this project! Here's how you can 
 ## Before You Start
 
 1. Check the [existing issues](https://github.com/sean1832/pinterest-dl/issues) to ensure your idea or bug isn't already being addressed.
-2. If it's new, feel free to open an issue or proceed with your contribution.
+2. If it's new, [open an issue](https://github.com/sean1832/pinterest-dl/issues/new/choose) with the matching form, or proceed with your contribution.
+3. For a security problem, do not open an issue. Follow the [security policy](SECURITY.md).
 
 ## Getting Started
 
