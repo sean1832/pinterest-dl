@@ -11,6 +11,7 @@ logger = get_logger(__name__)
 
 ProgressCallback = Callable[[int, int], None]  # downloaded_segments, total_segments
 
+Item = TypeVar("Item")  # work item type
 T = TypeVar("T")  # result type
 
 
@@ -64,9 +65,9 @@ class _ConcurrentCoordinator:
 
     def run(
         self,
-        items: List[PinterestMedia],
+        items: List[Item],
         output_dir: Path,
-        worker: Callable[[PinterestMedia, Path], Optional[T]],
+        worker: Callable[[Item, Path], Optional[T]],
         max_workers: int,
         fail_fast: bool = False,
     ) -> List[T]:

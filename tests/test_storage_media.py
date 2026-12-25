@@ -35,14 +35,14 @@ class TestPruneLocal:
         media = _local_media(tmp_path, resolution)
 
         assert prune_local(media, (512, 512)) is True
-        assert not media.local_path.exists()
+        assert not (tmp_path / "pin.jpg").exists()
 
     @pytest.mark.parametrize("resolution", [(512, 512), (800, 1200)])
     def test_keeps_media_that_meets_both_dimensions(self, tmp_path, resolution):
         media = _local_media(tmp_path, resolution)
 
         assert prune_local(media, (512, 512)) is False
-        assert media.local_path.exists()
+        assert (tmp_path / "pin.jpg").exists()
 
     def test_keeps_small_media_from_an_earlier_run(self, tmp_path):
         media = _local_media(tmp_path, (300, 300))
@@ -55,4 +55,4 @@ class TestPruneLocal:
         media = _local_media(tmp_path, None)
 
         assert prune_local(media, (512, 512)) is False
-        assert media.local_path.exists()
+        assert (tmp_path / "pin.jpg").exists()
