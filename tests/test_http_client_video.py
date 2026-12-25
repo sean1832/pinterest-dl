@@ -1,7 +1,10 @@
 import pytest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 from pinterest_dl.download.http_client import HttpClient
+from pinterest_dl.download.video.hls_processor import HlsProcessor
 from pinterest_dl.download.video.segment_info import SegmentInfo
+from pinterest_dl.exceptions import HlsDownloadError
 
 class TestHttpClientVideo:
     @pytest.fixture
@@ -126,3 +129,59 @@ class TestHttpClientVideo:
         mock_processor.concat_to_ts.assert_called_once()
         mock_processor.remux_to_mp4.assert_called_once()
         mock_processor.reencode_to_mp4.assert_not_called()
+
+    @pytest.fixture
+    def separate_audio(self, mock_processor):
+        """Master playlist whose audio is a separate track."""
+        master = MagicMock(is_variant=True, base_uri="http://example.com/")
+        video = MagicMock(is_variant=False, base_uri="http://example.com/")
+        audio = MagicMock(is_variant=False, base_uri="http://example.com/")
+        playlists = {
+            "http://example.com/master.m3u8": master,
+            "http://example.com/video.m3u8": video,
+            "http://example.com/audio.m3u8": audio,
+        }
+        segments = {
+            id(video): [SegmentInfo(0, "video.cmfv", None, None, None, 0)],
+            id(audio): [SegmentInfo(0, "audio.cmfa", None, None, None, 0)],
+        }
+        mock_processor.fetch_playlist.side_effect = lambda url: playlists[url]
+        mock_processor.resolve_variant.return_value = "http://example.com/video.m3u8"
+        mock_processor.resolve_audio.return_value = "http://example.com/audio.m3u8"
+        mock_processor.get_init_section.return_value = SegmentInfo(-1, "init", None, None, None, 0)
+        mock_processor.enumerate_segments.side_effect = lambda playlist, _: segments[id(playlist)]
+        mock_processor.download_segment.side_effect = lambda uri, *_: f"[{uri}]".encode()
+        mock_processor.decrypt.side_effect = lambda segment, data: data
+        mock_processor.write_segment_file.side_effect = HlsProcessor.write_segment_file
+        mock_processor.concat_to_ts.side_effect = HlsProcessor.concat_to_ts
+
+    def test_separate_audio_is_merged_into_mp4(
+        self, client, mock_processor, separate_audio, tmp_path
+    ):
+        """Regression for issue 92: the audio track reaches ffmpeg, also on re-encode."""
+        merged = []
+
+        def record(video_file: Path, output_mp4: Path, audio_file: Path) -> None:
+            merged.append((video_file.read_bytes(), audio_file.read_bytes()))
+            if len(merged) == 1:
+                raise HlsDownloadError("remux")
+
+        mock_processor.remux_to_mp4.side_effect = record
+        mock_processor.reencode_to_mp4.side_effect = record
+
+        client.download_streams("http://example.com/master.m3u8", tmp_path / "pin.mp4")
+
+        assert merged == [(b"[init][video.cmfv]", b"[init][audio.cmfa]")] * 2
+
+    def test_skip_remux_saves_separate_audio_next_to_video(
+        self, client, mock_processor, separate_audio, tmp_path
+    ):
+        """Without ffmpeg the audio track is kept as its own file."""
+        result = client.download_streams(
+            "http://example.com/master.m3u8", tmp_path / "pin.mp4", skip_remux=True
+        )
+
+        assert result == tmp_path / "pin.mp4"
+        assert result.read_bytes() == b"[init][video.cmfv]"
+        assert (tmp_path / "pin_audio.mp4").read_bytes() == b"[init][audio.cmfa]"
+        mock_processor.remux_to_mp4.assert_not_called()

@@ -82,7 +82,7 @@ cat urls.txt | pinterest-dl scrape -f - [options]
 | `--related-only`                            | For a pin URL, download only related pins (exclude the pin itself); ignored for boards/sections | -        |
 | `-r`, `--resolution [WxH]`                  | Minimum image resolution (e.g. `512x512`)                 | -              |
 | `--video`                                   | Download video stream (if available)                      | -              |
-| `--skip-remux` (**NEW**)                    | Skip ffmpeg remux, output raw .ts file (no ffmpeg needed) | -              |
+| `--skip-remux` (**NEW**)                    | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -              |
 | `--timeout [seconds]`                       | Request timeout                                           | `10`           |
 | `--delay [seconds]`                         | Delay between requests                                    | `0.2`          |
 | `--cache [path]`                            | Save scraped URLs to JSON                                 | -              |
@@ -127,7 +127,7 @@ cat queries.txt | pinterest-dl search -f - [options]
 | `-n`, `--num [number]`               | Maximum images to download                                  | `100`          |
 | `-r`, `--resolution [WxH]`           | Minimum image resolution                                    | -              |
 | `--video`                            | Download video stream (if available)                        | -              |
-| `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw .ts file (no ffmpeg needed)   | -              |
+| `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -              |
 | `--timeout [seconds]`                | Request timeout                                             | `10`           |
 | `--delay [seconds]`                  | Delay between requests                                      | `0.2`          |
 | `--cache [path]`                     | Save results to JSON                                        | -              |
@@ -153,7 +153,7 @@ pinterest-dl download <cache.json> [options]
 | `-o`, `--output [dir]`               | Directory to save images                                  | `./<json_filename>` |
 | `-r`, `--resolution [WxH]`           | Minimum image resolution                                  | -                   |
 | `--video`                            | Download video stream (if available)                      | -                   |
-| `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw .ts file (no ffmpeg needed) | -                   |
+| `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -                   |
 | `--caption [txt/json/metadata/none]` | Caption format                                            | `none`              |
 | `--ensure-cap`                       | Require alt text on every image                           | -                   |
 | `--json` (**NEW**)                   | Print structured JSON to stdout instead of human-readable output | -            |

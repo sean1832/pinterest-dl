@@ -1,3 +1,4 @@
+import m3u8
 import pytest
 from unittest.mock import MagicMock, patch
 from pathlib import Path
@@ -61,6 +62,51 @@ class TestHlsProcessor:
         
         with pytest.raises(HlsDownloadError, match="No variant playlists"):
             processor.resolve_variant(mock_playlist, "http://example.com/")
+
+    def test_resolve_audio_returns_separate_track_of_best_variant(self, processor):
+        """Regression for issue 92: audio listed apart from the video was ignored."""
+        playlist = m3u8.loads(
+            "#EXTM3U\n"
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="low",NAME="1",URI="low_audio.m3u8"\n'
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="high",NAME="1",URI="high_audio.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1000,AUDIO="low"\n'
+            "low.m3u8\n"
+            '#EXT-X-STREAM-INF:BANDWIDTH=5000,AUDIO="high"\n'
+            "high.m3u8\n"
+        )
+
+        audio_url = processor.resolve_audio(playlist, "http://example.com/")
+
+        assert audio_url == "http://example.com/high_audio.m3u8"
+
+    def test_resolve_audio_prefers_default_track(self, processor):
+        """The track marked DEFAULT=YES wins over earlier tracks."""
+        playlist = m3u8.loads(
+            "#EXTM3U\n"
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="1",DEFAULT=NO,URI="first.m3u8"\n'
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="2",DEFAULT=YES,URI="second.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1000,AUDIO="a"\n'
+            "video.m3u8\n"
+        )
+
+        audio_url = processor.resolve_audio(playlist, "http://example.com/")
+
+        assert audio_url == "http://example.com/second.m3u8"
+
+    @pytest.mark.parametrize(
+        "master",
+        [
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvideo.m3u8\n",
+            "#EXTM3U\n"
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="1"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1000,AUDIO="a"\n'
+            "video.m3u8\n",
+        ],
+        ids=["no audio group", "audio inside the variant"],
+    )
+    def test_resolve_audio_returns_none_without_separate_track(self, processor, master):
+        """No separate audio playlist to download."""
+        assert processor.resolve_audio(m3u8.loads(master), "http://example.com/") is None
 
     def test_enumerate_segments_encryption(self, processor):
         """Test parsing segments with encryption info."""
@@ -236,6 +282,29 @@ class TestHlsProcessor:
         assert "copy" in args  # verify stream copy is used
         assert input_file.absolute().as_posix() in args
         assert output_mp4.absolute().as_posix() in args
+
+    @pytest.mark.parametrize("method_name", ["remux_to_mp4", "reencode_to_mp4"])
+    @patch("subprocess.run")
+    def test_mp4_output_maps_video_and_separate_audio(self, mock_run, processor, method_name):
+        """Both ffmpeg paths take video from the first input and audio from the second."""
+        mock_run.return_value.returncode = 0
+        video_file = Path("video.mp4")
+        audio_file = Path("audio.mp4")
+
+        getattr(processor, method_name)(video_file, Path("out.mp4"), audio_file=audio_file)
+
+        args = mock_run.call_args[0][0]
+        first_input = args.index("-i")
+        assert args[first_input : first_input + 8] == [
+            "-i",
+            video_file.absolute().as_posix(),
+            "-i",
+            audio_file.absolute().as_posix(),
+            "-map",
+            "0:v",
+            "-map",
+            "1:a",
+        ]
 
     @patch("subprocess.run")
     def test_reencode_to_mp4_failure_handling(self, mock_run, processor):
