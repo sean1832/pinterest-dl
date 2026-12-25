@@ -2,7 +2,11 @@
 import pytest
 from unittest.mock import MagicMock
 from pathlib import Path
-from pinterest_dl.download.downloader import MediaDownloader, _ConcurrentCoordinator
+from pinterest_dl.download.downloader import (
+    MediaDownloader,
+    _ConcurrentCoordinator,
+    find_existing_file,
+)
 from pinterest_dl.domain.media import PinterestMedia, VideoStreamInfo
 from pinterest_dl.exceptions import DownloadError
 
@@ -105,6 +109,67 @@ class TestMediaDownloader:
         downloader.http_client.download_streams.assert_called_once_with(
             sample_video_media.video_stream.url, expected_path, True
         )
+
+
+class TestFindExistingFile:
+    """find_existing_file matches only the file the same options would save."""
+
+    @pytest.fixture
+    def video_pin(self) -> PinterestMedia:
+        return PinterestMedia(
+            id=123,
+            src="http://example.com/image.jpg",
+            alt=None,
+            origin=None,
+            resolution=(100, 100),
+            video_stream=VideoStreamInfo(
+                url="http://example.com/video.m3u8", resolution=(720, 1280), duration=10
+            ),
+        )
+
+    @pytest.mark.parametrize(
+        ("file_name", "download_streams", "skip_remux"),
+        [
+            ("123.jpg", False, False),
+            ("123.mp4", True, False),
+            ("123.ts", True, True),
+            ("123.mp4", True, True),  # fMP4 stream keeps .mp4
+        ],
+    )
+    def test_finds_wanted_file(
+        self,
+        video_pin: PinterestMedia,
+        tmp_path: Path,
+        file_name: str,
+        download_streams: bool,
+        skip_remux: bool,
+    ) -> None:
+        path = tmp_path / file_name
+        path.write_bytes(b"media")
+
+        assert find_existing_file(video_pin, tmp_path, download_streams, skip_remux) == path
+
+    @pytest.mark.parametrize(
+        ("file_name", "download_streams"),
+        [
+            ("1234.jpg", False),  # other pin
+            ("123.0a1b.part.jpg", False),  # interrupted download
+            ("123.mp4", False),  # video saved, image wanted
+            ("123.jpg", True),  # image saved, video wanted
+            ("123.ts", True),  # raw stream saved, MP4 wanted
+        ],
+    )
+    def test_ignores_other_files(
+        self, video_pin: PinterestMedia, tmp_path: Path, file_name: str, download_streams: bool
+    ) -> None:
+        (tmp_path / file_name).write_bytes(b"media")
+
+        assert find_existing_file(video_pin, tmp_path, download_streams) is None
+
+    def test_ignores_empty_file(self, video_pin: PinterestMedia, tmp_path: Path) -> None:
+        (tmp_path / "123.jpg").touch()
+
+        assert find_existing_file(video_pin, tmp_path) is None
 
 
 class TestConcurrentCoordinator:

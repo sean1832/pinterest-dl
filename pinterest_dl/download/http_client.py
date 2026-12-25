@@ -15,6 +15,7 @@ from pinterest_dl.download.video.hls_processor import HlsProcessor
 
 logger = get_logger(__name__)
 
+
 @contextmanager
 def _partial_file(output_path: Path) -> Generator[Path]:
     """Yield a temporary file that replaces the output path once writing is completed."""
@@ -23,9 +24,10 @@ def _partial_file(output_path: Path) -> Generator[Path]:
     partial_path = output_path.with_name(partial_name)
     try:
         yield partial_path
-        partial_path.replace(output_path) # only reached when the write succeeded
+        partial_path.replace(output_path)  # only reached when the write succeeded
     finally:
-        partial_path.unlink(missing_ok=True) # cleanup if the write failed
+        partial_path.unlink(missing_ok=True)  # cleanup if the write failed
+
 
 class HttpClient:
     def __init__(

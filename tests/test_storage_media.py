@@ -44,6 +44,13 @@ class TestPruneLocal:
         assert prune_local(media, (512, 512)) is False
         assert media.local_path.exists()
 
+    def test_keeps_small_media_from_an_earlier_run(self, tmp_path):
+        media = _local_media(tmp_path, (300, 300))
+        media.was_skipped = True
+
+        assert prune_local(media, (512, 512)) is False
+        assert media.local_path.exists()
+
     def test_keeps_media_without_resolution(self, tmp_path):
         media = _local_media(tmp_path, None)
 

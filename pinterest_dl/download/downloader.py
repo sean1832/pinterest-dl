@@ -14,6 +14,43 @@ ProgressCallback = Callable[[int, int], None]  # downloaded_segments, total_segm
 T = TypeVar("T")  # result type
 
 
+def _image_path(pin_media: PinterestMedia, output_dir: Path) -> Path:
+    """Build the path a pin's image is saved to."""
+    suffix = Path(pin_media.src).suffix.lower()
+    if not suffix:
+        suffix = ".jpg"  # reasonable default if extension is missing
+    return output_dir / f"{pin_media.id}{suffix}"
+
+
+def find_existing_file(
+    pin_media: PinterestMedia,
+    output_dir: Path,
+    download_streams: bool = False,
+    skip_remux: bool = False,
+) -> Path | None:
+    """Find the file an earlier run saved for a pin with the same options.
+
+    Args:
+        pin_media (PinterestMedia): Media descriptor.
+        output_dir (Path): Directory to look in.
+        download_streams (bool): If True and a video stream exists, look for the video.
+        skip_remux (bool): If True, also accept a raw .ts video.
+
+    Returns:
+        Path | None: Path to the existing file, or None if the pin must be downloaded.
+    """
+    candidates = [_image_path(pin_media, output_dir)]
+    if download_streams and pin_media.video_stream:
+        candidates = [output_dir / f"{pin_media.id}.mp4"]
+        if skip_remux:
+            candidates.append(output_dir / f"{pin_media.id}.ts")
+
+    for path in candidates:
+        if path.is_file() and path.stat().st_size > 0:  # empty file, interrupted download
+            return path
+    return None
+
+
 class _ConcurrentCoordinator:
     def __init__(
         self,
@@ -112,11 +149,10 @@ class MediaDownloader:
             Path: Path to the downloaded file.
         """
         output_dir.mkdir(parents=True, exist_ok=True)
-        media_base = output_dir / f"{pin_media.id}"
 
         if download_streams and pin_media.video_stream:
             stream_url = pin_media.video_stream.url
-            target_path = media_base.with_suffix(".mp4")
+            target_path = output_dir / f"{pin_media.id}.mp4"
             logger.debug(f"Downloading video stream for pin {pin_media.id}: {stream_url[:60]}...")
 
             if Path(stream_url).suffix.lower() == ".mp4":
@@ -130,10 +166,7 @@ class MediaDownloader:
         # Fallback to image
         image_url = pin_media.src
         logger.debug(f"Downloading image for pin {pin_media.id}: {image_url[:60]}...")
-        ext = Path(image_url).suffix.lower()
-        if not ext:
-            ext = ".jpg"  # reasonable default if extension is missing
-        image_path = media_base.with_suffix(ext)
+        image_path = _image_path(pin_media, output_dir)
         self.http_client.download_blob(image_url, image_path, chunk_size=2048)
         return image_path
 

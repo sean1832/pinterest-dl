@@ -58,6 +58,7 @@ class PinterestMedia:
         self.resolution = resolution
         self.video_stream = video_stream
         self.local_path: Optional[Path] = None
+        self.was_skipped: bool = False  # file already on disk, not downloaded this run
 
     def set_local_path(self, path: str | Path) -> None:
         """Set the local file path for downloaded media.

@@ -15,7 +15,7 @@ from pinterest_dl.common.logging import get_logger
 from pinterest_dl.common.progress_bar import TqdmProgressBarCallback
 from pinterest_dl.domain.media import PinterestMedia
 from pinterest_dl.download import USER_AGENT
-from pinterest_dl.download.downloader import MediaDownloader
+from pinterest_dl.download.downloader import MediaDownloader, find_existing_file
 from pinterest_dl.exceptions import ExecutableNotFoundError, UnsupportedMediaTypeError
 from pinterest_dl.storage import media as media_storage
 
@@ -27,28 +27,24 @@ def download_media(
     output_dir: Union[str, Path],
     download_streams: bool,
     skip_remux: bool = False,
+    overwrite: bool = False,
 ) -> List[PinterestMedia]:
-    """Download media from Pinterest using given URLs and fallbacks.
+    """Download media from Pinterest, skipping files already in the output directory.
 
     Args:
         media: List of PinterestMedia objects to download.
         output_dir: Directory to store downloaded media.
         download_streams: Whether to download video streams.
         skip_remux: If True, output raw .ts file without ffmpeg remux.
+        overwrite: If True, download again and replace existing files.
 
     Returns:
-        List of PinterestMedia objects with local paths set.
+        List of PinterestMedia objects with local paths set. Items whose file already
+        existed have `was_skipped` set.
     """
     if not isinstance(output_dir, Path):
         output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    dl = MediaDownloader(
-        user_agent=USER_AGENT,
-        timeout=10,
-        max_retries=3,
-        progress_callback=TqdmProgressBarCallback(description="Downloading Media"),
-    )
 
     if download_streams and not skip_remux:
         try:
@@ -60,16 +56,40 @@ def download_media(
             )
             download_streams = False
 
-    try:
-        local_paths = dl.download_concurrent(media, output_dir, download_streams, skip_remux)
-        logger.info(f"Successfully downloaded {len(local_paths)}/{len(media)} media items")
-    except Exception as e:
-        # Log the error and re-raise for CLI to handle
-        logger.error(f"Download operation failed: {type(e).__name__}: {e}")
-        raise
+    missing: List[PinterestMedia] = []
+    for item in media:
+        existing_path = None
+        if not overwrite:
+            existing_path = find_existing_file(item, output_dir, download_streams, skip_remux)
 
-    for item, path in zip(media, local_paths):
-        item.set_local_path(path)
+        item.was_skipped = existing_path is not None
+        if existing_path is None:
+            missing.append(item)
+            continue
+        item.set_local_path(existing_path)
+        logger.debug(f"Skipped pin {item.id}, '{existing_path}' already exists")
+
+    if missing:
+        dl = MediaDownloader(
+            user_agent=USER_AGENT,
+            timeout=10,
+            max_retries=3,
+            progress_callback=TqdmProgressBarCallback(description="Downloading Media"),
+        )
+        try:
+            local_paths = dl.download_concurrent(missing, output_dir, download_streams, skip_remux)
+        except Exception as e:
+            # Log the error and re-raise for CLI to handle
+            logger.error(f"Download operation failed: {type(e).__name__}: {e}")
+            raise
+        for item, path in zip(missing, local_paths):
+            item.set_local_path(path)
+    logger.info(f"Downloaded {len(missing)} media items, skipped {len(media) - len(missing)}")
+
+    for item in media:
+        path = item.local_path
+        if path is None:
+            continue
         if item.resolution is None or item.resolution == (0, 0):
             try:
                 media_storage.set_local_resolution(item, path)
