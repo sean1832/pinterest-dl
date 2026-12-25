@@ -1,0 +1,34 @@
+name: Question
+description: Ask how to install or use pinterest-dl.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These guides may already have the answer:
+
+        - [Installation](https://github.com/sean1832/pinterest-dl#installation)
+        - [CLI guide](https://github.com/sean1832/pinterest-dl/blob/main/doc/CLI.md)
+        - [Python API guide](https://github.com/sean1832/pinterest-dl/blob/main/doc/API.md)
+
+        Issues are public. Remove passwords, cookies and private board URLs from everything you paste.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to do?
+      placeholder: Download every section of a board into its own folder.
+    validations:
+      required: true
+  - type: textarea
+    id: attempts
+    attributes:
+      label: What have you tried?
+      description: Include the commands or code you ran, and their output. Write "nothing yet" if you have not started.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and pinterest-dl version
+      description: Run `pinterest-dl --version` if it is installed.
+      placeholder: macOS, v1.3.0

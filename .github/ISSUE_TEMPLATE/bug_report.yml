@@ -1,0 +1,85 @@
+name: Bug report
+description: Something crashes, or does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report one problem per issue.
+
+        Issues are public. Remove passwords, cookies and private board URLs from everything you paste, and do not attach `cookies.json` or `--dump` files.
+
+        For a security problem, follow the [security policy](https://github.com/sean1832/pinterest-dl/security/policy) instead.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched [open and closed issues](https://github.com/sean1832/pinterest-dl/issues?q=is%3Aissue) and did not find this bug.
+          required: true
+        - label: I can reproduce this on the [latest release](https://github.com/sean1832/pinterest-dl/releases/latest), or I explain below why I cannot upgrade.
+          required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Command or Python code
+      description: The exact command or the shortest script that shows the bug. Include the full Pinterest URL or search query, using a public one if possible.
+      placeholder: pinterest-dl scrape "https://www.pinterest.com/pin/1234567890/" --video -o output
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: The MP4 has sound, as the video does on pinterest.com.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead, and whether it happens every time. Screenshots are welcome.
+      placeholder: The MP4 plays without sound, every time.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Full output
+      description: Run the command again with `--verbose`, or pass `verbose=True` in Python. Paste all of the output as text, not a screenshot.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pinterest-dl version
+      description: Run `pinterest-dl --version`.
+      placeholder: v1.3.0
+    validations:
+      required: true
+  - type: input
+    id: python_version
+    attributes:
+      label: Python version
+      description: Run `python --version`.
+      placeholder: 3.13.2
+    validations:
+      required: true
+  - type: dropdown
+    id: operating_system
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: For example, the last version that worked. For video problems, add the first line of `ffmpeg -version`.

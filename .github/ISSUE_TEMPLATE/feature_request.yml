@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a new feature or a change to an existing one.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Request one feature per issue.
+
+        Issues are public. Remove passwords, cookies and private board URLs from everything you paste.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched [open and closed issues](https://github.com/sean1832/pinterest-dl/issues?q=is%3Aissue) and did not find this request.
+          required: true
+        - label: I checked the [CLI guide](https://github.com/sean1832/pinterest-dl/blob/main/doc/CLI.md) and the [Python API guide](https://github.com/sean1832/pinterest-dl/blob/main/doc/API.md), and this is not already supported.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: My board has 20 sections. All pins are saved into one folder, so I have to sort them by hand.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like it to work. Include an example command or Python call, and a public Pinterest URL if it helps.
+      placeholder: Add a `--section-folders` option to `scrape` that saves each section into its own folder.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Optional. How to tell that it is done, with one visible result per line.
+      placeholder: |
+        - Each section has a folder with the same name as the section
+        - Pins outside any section stay in the output directory
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+      description: Other approaches you considered, or what you do now instead.
