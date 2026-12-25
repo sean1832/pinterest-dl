@@ -135,6 +135,9 @@ def prune_local(
     Returns:
         True if file was removed, False otherwise.
     """
+    if media.was_skipped:
+        return False  # file from an earlier run, never deleted
+
     if not media.local_path or not media.resolution:
         if verbose:
             logger.debug(f"Local path or size not set for {media.src}")

@@ -9,7 +9,7 @@ import time
 from urllib.parse import quote_plus, unquote_plus, urlencode
 
 
-def build_post(options: dict, source_url: str = "/", context: dict = None) -> str:
+def build_post(options: dict, source_url: str = "/", context: dict | None = None) -> str:
     """Build a POST request query string.
 
     Args:
@@ -29,7 +29,7 @@ def build_post(options: dict, source_url: str = "/", context: dict = None) -> st
     )
 
 
-def build_get(endpoint: str, options: dict, source_url: str = "/", context: dict = None) -> str:
+def build_get(endpoint: str, options: dict, source_url: str = "/", context: dict | None = None) -> str:
     """Build a GET request URL with query parameters.
 
     Args:

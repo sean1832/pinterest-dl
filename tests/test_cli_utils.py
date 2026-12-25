@@ -2,6 +2,7 @@
 
 import io
 import json
+from collections.abc import Generator
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +11,8 @@ import pytest
 
 from pinterest_dl.cli import combine_inputs, get_parser, main, parse_resolution, sanitize_url
 from pinterest_dl.domain.media import PinterestMedia
+from pinterest_dl.download.http_client import HttpClient
+from pinterest_dl.scrapers.api_scraper import ApiScraper
 
 
 class TestParseResolution:
@@ -198,3 +201,100 @@ class TestDownloadCommand:
 
         assert [item["id"] for item in payload["items"]] == [1]
         assert [p.name for p in out.iterdir()] == ["1.jpg"]
+
+
+PIN_URL = "https://www.pinterest.com/pin/1/"
+
+
+def _two_pins() -> list[PinterestMedia]:
+    pins = []
+    for pin_id in (1, 2):
+        pins.append(
+            PinterestMedia(
+                id=pin_id,
+                src=f"https://i.pinimg.com/originals/{pin_id}.jpg",
+                alt="new caption",
+                origin=None,
+                resolution=(800, 1200),
+            )
+        )
+    return pins
+
+
+class TestExistingFiles:
+    """Every download command skips existing files unless --overwrite is set."""
+
+    @pytest.fixture(autouse=True)
+    def offline_pinterest(self) -> Generator[None]:
+        """Pinterest that always returns pins 1 and 2."""
+
+        def download_blob(url: str, output_path: Path, chunk_size: int) -> None:
+            output_path.write_text("new")
+
+        with (
+            patch.object(ApiScraper, "scrape", return_value=_two_pins()),
+            patch.object(ApiScraper, "related", return_value=_two_pins()),
+            patch.object(ApiScraper, "search", return_value=_two_pins()),
+            patch.object(HttpClient, "download_blob", side_effect=download_blob),
+        ):
+            yield
+
+    @pytest.fixture
+    def output_dir(self, tmp_path: Path) -> Path:
+        """Directory where an earlier run saved pin 1 and its caption."""
+        output_dir = tmp_path / "out"
+        output_dir.mkdir()
+        (output_dir / "1.jpg").write_text("old")
+        (output_dir / "1.txt").write_text("old caption")
+        return output_dir
+
+    @staticmethod
+    def _run(command: list[str], output_dir: Path, *flags: str) -> tuple[str, str]:
+        """Run a command and return its stdout and stderr."""
+        if command == ["download"]:
+            cache_path = output_dir.parent / "cache.json"
+            cache_path.write_text(json.dumps([pin.to_dict() for pin in _two_pins()]))
+            command = ["download", str(cache_path)]
+
+        argv = ["pinterest-dl", *command, "-o", str(output_dir), "--caption", "txt", *flags]
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch("sys.argv", argv), redirect_stdout(stdout), redirect_stderr(stderr):
+            main()
+        return stdout.getvalue(), stderr.getvalue()
+
+    COMMANDS = [
+        ["scrape", PIN_URL, "-n", "2"],
+        ["scrape", PIN_URL, "-n", "2", "--related-only"],
+        ["search", "cats", "-n", "2"],
+        ["download"],
+    ]
+
+    @pytest.mark.parametrize("command", COMMANDS)
+    def test_skips_existing_files_by_default(self, command: list[str], output_dir: Path) -> None:
+        stdout, _ = self._run(command, output_dir)
+
+        assert "downloaded=1 skipped=1 (use --overwrite to replace)\n" in stdout
+        assert (output_dir / "1.jpg").read_text() == "old"
+        assert (output_dir / "1.txt").read_text() == "old caption"
+        assert (output_dir / "2.jpg").read_text() == "new"
+        assert (output_dir / "2.txt").read_text() == "new caption"
+
+    @pytest.mark.parametrize("command", COMMANDS)
+    def test_overwrite_replaces_files_and_captions(
+        self, command: list[str], output_dir: Path
+    ) -> None:
+        stdout, _ = self._run(command, output_dir, "--overwrite")
+
+        assert "downloaded=2 skipped=0\n" in stdout
+        assert (output_dir / "1.jpg").read_text() == "new"
+        assert (output_dir / "1.txt").read_text() == "new caption"
+
+    @pytest.mark.parametrize("command", COMMANDS)
+    def test_json_mode_keeps_summary_out_of_stdout(
+        self, command: list[str], output_dir: Path
+    ) -> None:
+        stdout, stderr = self._run(command, output_dir, "--json")
+
+        assert json.loads(stdout)["command"] == command[0]
+        assert "downloaded=1 skipped=1" in stderr

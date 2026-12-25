@@ -4,7 +4,7 @@ import sys
 from contextlib import contextmanager, nullcontext
 from getpass import getpass
 from pathlib import Path
-from typing import Any, Callable, Iterator, List
+from typing import Any, Callable, Generator, List
 
 from tqdm import tqdm
 
@@ -38,7 +38,7 @@ def parse_resolution(resolution: str) -> tuple[int, int]:
 @contextmanager
 def scrape_progress(
     total: int, desc: str, disable: bool
-) -> Iterator[Callable[[PinterestMedia], None]]:
+) -> Generator[Callable[[PinterestMedia], None]]:
     """Yield an on_progress callback that drives a tqdm bar for the scrape phase.
 
     The download phase manages its own bar, so this covers scraping only. In
@@ -100,6 +100,23 @@ def emit_json(payload: Any) -> None:
 def emit_json_error(message: str) -> None:
     """Print a machine-readable error to stderr, keeping stdout clean for piping."""
     print(json.dumps({"error": message}), file=sys.stderr)
+
+
+def print_download_summary(items: List[PinterestMedia], json_mode: bool) -> None:
+    """Print how many files were downloaded and how many already existed."""
+    skipped = 0
+    for item in items:
+        if item.was_skipped:
+            skipped += 1
+
+    summary = f"downloaded={len(items) - skipped} skipped={skipped}"
+    if skipped > 0:
+        summary += " (use --overwrite to replace)"
+
+    stream = sys.stdout
+    if json_mode:
+        stream = sys.stderr  # stdout holds JSON only
+    print(summary, file=stream)
 
 
 def write_media_cache(items: List[PinterestMedia], cache_path: str | None) -> None:
@@ -185,6 +202,7 @@ def get_parser() -> argparse.ArgumentParser:
     scrape_cmd.add_argument("-r", "--resolution", type=str, help="Minimum resolution to keep (e.g. 512x512).")
     scrape_cmd.add_argument("--video", action="store_true", help="Download video streams if available")
     scrape_cmd.add_argument("--skip-remux", action="store_true", help="Skip ffmpeg remux, output raw stream; separate audio is saved as <id>_audio (requires --video, no ffmpeg needed)")
+    scrape_cmd.add_argument("--overwrite", action="store_true", help="Download again and replace files that already exist in the output directory (default: skip them)")
     scrape_cmd.add_argument("--timeout", type=int, default=10, help="Timeout in seconds for requests (default: 10)")
     scrape_cmd.add_argument("--delay", type=float, default=0.2, help="Delay between requests in seconds (default: 0.2)")
     scrape_cmd.add_argument("--cache", type=str, help="path to cache URLs into json file for reuse")
@@ -209,6 +227,7 @@ def get_parser() -> argparse.ArgumentParser:
     search_cmd.add_argument("-r", "--resolution", type=str, help="Minimum resolution to keep (e.g. 512x512).")
     search_cmd.add_argument("--video", action="store_true", help="Download video streams if available")
     search_cmd.add_argument("--skip-remux", action="store_true", help="Skip ffmpeg remux, output raw stream; separate audio is saved as <id>_audio (requires --video, no ffmpeg needed)")
+    search_cmd.add_argument("--overwrite", action="store_true", help="Download again and replace files that already exist in the output directory (default: skip them)")
     search_cmd.add_argument("--timeout", type=int, default=10, help="Timeout in seconds for requests (default: 10)")
     search_cmd.add_argument("--delay", type=float, default=0.2, help="Delay between requests in seconds (default: 0.2)")
     search_cmd.add_argument("--cache", type=str, help="path to cache URLs into json file for reuse")
@@ -230,6 +249,7 @@ def get_parser() -> argparse.ArgumentParser:
     download_cmd.add_argument("-r", "--resolution", type=str, help="minimum resolution to keep (e.g. 512x512).")
     download_cmd.add_argument("--video", action="store_true", help="Download video streams if available")
     download_cmd.add_argument("--skip-remux", action="store_true", help="Skip ffmpeg remux, output raw stream; separate audio is saved as <id>_audio (requires --video, no ffmpeg needed)")
+    download_cmd.add_argument("--overwrite", action="store_true", help="Download again and replace files that already exist in the output directory (default: skip them)")
     download_cmd.add_argument("--verbose", action="store_true", help="Print verbose output")
     download_cmd.add_argument("--caption", type=str, default="none", choices=["txt", "json", "metadata", "none"], help="Caption format for downloaded images: 'txt' for alt text in separate files, 'json' for full image data in seperate file, 'metadata' embeds in image files, 'none' skips captions (default)")
     download_cmd.add_argument("--ensure-cap", action="store_true", help="Ensure every image has alt text")
@@ -354,6 +374,7 @@ def scrape_url_browser(
             min_resolution=parse_resolution(args.resolution) if args.resolution else None,
             cache_path=args.cache,
             caption=args.caption,
+            overwrite=args.overwrite,
         )
     finally:
         scraper.close()
@@ -403,6 +424,7 @@ def scrape_url_api(
             delay=args.delay,
             caption_from_title=args.cap_from_title,
             on_progress=on_progress,
+            overwrite=args.overwrite,
         )
 
 
@@ -433,9 +455,11 @@ def run_scrape(args: argparse.Namespace, json_mode: bool) -> None:
         else:
             imgs = scrape_url_api(args, url, num, is_pin, json_mode)
 
+        if args.output and imgs is not None:
+            print_download_summary(imgs, json_mode)
         if not json_mode and imgs and len(imgs) != num:
             print(
-                f"Warning: Only ({len(imgs)}) images were successfully downloaded from {url} (requested: {num}). Some may have been duplicates, filtered, or failed to download."
+                f"Warning: Only ({len(imgs)}) images were found at {url} (requested: {num}). Some may have been duplicates, filtered, or failed to download."
             )
         if json_mode:
             json_results.append({"input": url, "items": media_list_to_dicts(imgs or [])})
@@ -484,6 +508,7 @@ def search_query_api(
             delay=args.delay,
             caption_from_title=args.cap_from_title,
             on_progress=on_progress,
+            overwrite=args.overwrite,
         )
 
 
@@ -510,9 +535,11 @@ def run_search(args: argparse.Namespace, json_mode: bool) -> None:
 
         imgs = search_query_api(args, query, json_mode)
 
+        if args.output and imgs is not None:
+            print_download_summary(imgs, json_mode)
         if not json_mode and imgs and len(imgs) != args.num:
             print(
-                f"Warning: Only ({len(imgs)}) images were successfully downloaded from {query} (requested: {args.num}). Some may have been duplicates, filtered, or failed to download."
+                f"Warning: Only ({len(imgs)}) images were found for {query} (requested: {args.num}). Some may have been duplicates, filtered, or failed to download."
             )
         if json_mode:
             json_results.append({"input": query, "items": media_list_to_dicts(imgs or [])})
@@ -536,17 +563,22 @@ def run_download(args: argparse.Namespace, json_mode: bool) -> None:
             images.append(img)
 
     output_dir = args.output or str(Path(args.input).stem)
-    downloaded_imgs = operations.download_media(images, output_dir, args.video, args.skip_remux)
+    downloaded_imgs = operations.download_media(
+        images, output_dir, args.video, args.skip_remux, args.overwrite
+    )
 
     min_resolution = parse_resolution(args.resolution) if args.resolution else (0, 0)
     kept = operations.prune_images(downloaded_imgs, min_resolution, args.verbose)
     if args.caption == "txt" or args.caption == "json":
-        operations.add_captions_to_file(kept, output_dir, args.caption, args.verbose)
+        operations.add_captions_to_file(
+            kept, output_dir, args.caption, args.verbose, args.overwrite
+        )
     elif args.caption == "metadata":
         operations.add_captions_to_meta(kept, args.verbose)
     elif args.caption != "none":
         raise ValueError("Invalid caption mode. Use 'txt', 'json', 'metadata', or 'none'.")
 
+    print_download_summary(kept, json_mode)
     if json_mode:
         emit_json({"command": "download", "input": args.input, "items": media_list_to_dicts(kept)})
     else:

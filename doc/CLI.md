@@ -83,6 +83,7 @@ cat urls.txt | pinterest-dl scrape -f - [options]
 | `-r`, `--resolution [WxH]`                  | Minimum image resolution (e.g. `512x512`)                 | -              |
 | `--video`                                   | Download video stream (if available)                      | -              |
 | `--skip-remux` (**NEW**)                    | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -              |
+| `--overwrite`                               | Replace files and captions that already exist (skipped by default) | -              |
 | `--timeout [seconds]`                       | Request timeout                                           | `10`           |
 | `--delay [seconds]`                         | Delay between requests                                    | `0.2`          |
 | `--cache [path]`                            | Save scraped URLs to JSON                                 | -              |
@@ -128,6 +129,7 @@ cat queries.txt | pinterest-dl search -f - [options]
 | `-r`, `--resolution [WxH]`           | Minimum image resolution                                    | -              |
 | `--video`                            | Download video stream (if available)                        | -              |
 | `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -              |
+| `--overwrite`                        | Replace files and captions that already exist (skipped by default) | -              |
 | `--timeout [seconds]`                | Request timeout                                             | `10`           |
 | `--delay [seconds]`                  | Delay between requests                                      | `0.2`          |
 | `--cache [path]`                     | Save results to JSON                                        | -              |
@@ -154,10 +156,30 @@ pinterest-dl download <cache.json> [options]
 | `-r`, `--resolution [WxH]`           | Minimum image resolution                                  | -                   |
 | `--video`                            | Download video stream (if available)                      | -                   |
 | `--skip-remux` (**NEW**)             | Skip ffmpeg remux, output raw stream (no ffmpeg needed). Separate audio is saved as `<id>_audio` | -                   |
+| `--overwrite`                        | Replace files and captions that already exist (skipped by default) | -              |
 | `--caption [txt/json/metadata/none]` | Caption format                                            | `none`              |
 | `--ensure-cap`                       | Require alt text on every image                           | -                   |
 | `--json` (**NEW**)                   | Print structured JSON to stdout instead of human-readable output | -            |
 | `--verbose`                          | Enable debug output                                       | -                   |
+
+---
+
+### Existing files
+
+`scrape`, `search`, and `download` skip pins already saved in the output directory, so you can rerun a command to fetch only what is new. Each run prints a summary, on stderr with `--json`:
+
+```
+downloaded=12 skipped=88 (use --overwrite to replace)
+```
+
+- Files are matched by name (`<pin_id>.<ext>`). A renamed or moved file is downloaded again.
+- `-n` counts skipped pins too: `-n 100` checks the first 100 pins, it does not look for 100 new ones.
+- Existing `.txt` and `.json` captions are kept, and missing ones are written. `--caption metadata` still writes to skipped images.
+- `-r` never deletes a skipped file.
+- Older versions could leave a broken file after an interrupted download. Run once with `--overwrite` to replace any.
+
+> [!NOTE]
+> For videos with separate audio, a `--skip-remux` run can leave a silent `<id>.mp4` next to `<id>_audio.mp4`. A later run without `--skip-remux` still skips that video. Add `--overwrite` to get the merged file.
 
 ---
 

@@ -1,4 +1,5 @@
 import pytest
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from pinterest_dl.download.http_client import HttpClient
@@ -8,8 +9,20 @@ from pinterest_dl.exceptions import HlsDownloadError
 
 class TestHttpClientVideo:
     @pytest.fixture
-    def mock_processor(self):
-        return MagicMock()
+    def mock_processor(self) -> MagicMock:
+        """HLS processor whose output steps write a small file."""
+
+        def write_track(_segment_paths: list[Path], output_path: Path) -> None:
+            output_path.write_bytes(b"track")
+
+        def write_mp4(_video_file: Path, output_mp4: Path, audio_file: Path | None = None) -> None:
+            output_mp4.write_bytes(b"mp4")
+
+        processor = MagicMock()
+        processor.concat_to_ts.side_effect = write_track
+        processor.remux_to_mp4.side_effect = write_mp4
+        processor.reencode_to_mp4.side_effect = write_mp4
+        return processor
 
     @pytest.fixture
     def client(self, mock_processor):
@@ -165,6 +178,7 @@ class TestHttpClientVideo:
             merged.append((video_file.read_bytes(), audio_file.read_bytes()))
             if len(merged) == 1:
                 raise HlsDownloadError("remux")
+            output_mp4.write_bytes(b"merged")
 
         mock_processor.remux_to_mp4.side_effect = record
         mock_processor.reencode_to_mp4.side_effect = record
@@ -185,3 +199,67 @@ class TestHttpClientVideo:
         assert result.read_bytes() == b"[init][video.cmfv]"
         assert (tmp_path / "pin_audio.mp4").read_bytes() == b"[init][audio.cmfa]"
         mock_processor.remux_to_mp4.assert_not_called()
+
+    def test_skip_remux_saves_no_video_when_audio_is_lost(
+        self,
+        client: HttpClient,
+        mock_processor: MagicMock,
+        separate_audio: None,
+        tmp_path: Path,
+    ) -> None:
+        """An existing video means its separate audio track was saved too."""
+
+        def download_segment(uri: str, *_byte_range: int) -> bytes:
+            if uri == "audio.cmfa":
+                raise HlsDownloadError("connection lost")
+            return b"segment"
+
+        mock_processor.download_segment.side_effect = download_segment
+
+        with pytest.raises(HlsDownloadError):
+            client.download_streams(
+                "http://example.com/master.m3u8", tmp_path / "pin.mp4", skip_remux=True
+            )
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_failed_video_conversion_leaves_no_file(
+        self, client: HttpClient, mock_processor: MagicMock, tmp_path: Path
+    ) -> None:
+        """A half-written MP4 is removed when remux and re-encode both fail."""
+
+        def write_half_then_fail(
+            _video_file: Path, output_mp4: Path, audio_file: Path | None = None
+        ) -> None:
+            output_mp4.write_bytes(b"half")
+            raise HlsDownloadError("ffmpeg")
+
+        mock_processor.fetch_playlist.return_value = MagicMock(is_variant=False)
+        mock_processor.get_init_section.return_value = None
+        mock_processor.enumerate_segments.return_value = []
+        mock_processor.remux_to_mp4.side_effect = write_half_then_fail
+        mock_processor.reencode_to_mp4.side_effect = write_half_then_fail
+
+        with pytest.raises(HlsDownloadError):
+            client.download_streams("http://example.com/video.m3u8", tmp_path / "pin.mp4")
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_interrupted_download_keeps_existing_file(
+        self, client: HttpClient, tmp_path: Path
+    ) -> None:
+        """A connection lost halfway leaves the previous file and no partial file."""
+        image_path = tmp_path / "123.jpg"
+        image_path.write_bytes(b"complete")
+
+        def interrupted_chunks(chunk_size: int) -> Generator[bytes]:
+            yield b"half"
+            raise ConnectionError("connection lost")
+
+        with patch.object(client, "get") as get:
+            get.return_value.__enter__.return_value.iter_content = interrupted_chunks
+            with pytest.raises(ConnectionError):
+                client.download_blob("http://example.com/123.jpg", image_path)
+
+        assert image_path.read_bytes() == b"complete"
+        assert list(tmp_path.iterdir()) == [image_path]

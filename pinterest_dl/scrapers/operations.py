@@ -15,7 +15,7 @@ from pinterest_dl.common.logging import get_logger
 from pinterest_dl.common.progress_bar import TqdmProgressBarCallback
 from pinterest_dl.domain.media import PinterestMedia
 from pinterest_dl.download import USER_AGENT
-from pinterest_dl.download.downloader import MediaDownloader
+from pinterest_dl.download.downloader import MediaDownloader, find_existing_file
 from pinterest_dl.exceptions import ExecutableNotFoundError, UnsupportedMediaTypeError
 from pinterest_dl.storage import media as media_storage
 
@@ -27,28 +27,24 @@ def download_media(
     output_dir: Union[str, Path],
     download_streams: bool,
     skip_remux: bool = False,
+    overwrite: bool = False,
 ) -> List[PinterestMedia]:
-    """Download media from Pinterest using given URLs and fallbacks.
+    """Download media from Pinterest, skipping files already in the output directory.
 
     Args:
         media: List of PinterestMedia objects to download.
         output_dir: Directory to store downloaded media.
         download_streams: Whether to download video streams.
         skip_remux: If True, output raw .ts file without ffmpeg remux.
+        overwrite: If True, download again and replace existing files.
 
     Returns:
-        List of PinterestMedia objects with local paths set.
+        List of PinterestMedia objects with local paths set. Items whose file already
+        existed have `was_skipped` set.
     """
     if not isinstance(output_dir, Path):
         output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    dl = MediaDownloader(
-        user_agent=USER_AGENT,
-        timeout=10,
-        max_retries=3,
-        progress_callback=TqdmProgressBarCallback(description="Downloading Media"),
-    )
 
     if download_streams and not skip_remux:
         try:
@@ -60,16 +56,40 @@ def download_media(
             )
             download_streams = False
 
-    try:
-        local_paths = dl.download_concurrent(media, output_dir, download_streams, skip_remux)
-        logger.info(f"Successfully downloaded {len(local_paths)}/{len(media)} media items")
-    except Exception as e:
-        # Log the error and re-raise for CLI to handle
-        logger.error(f"Download operation failed: {type(e).__name__}: {e}")
-        raise
+    missing: List[PinterestMedia] = []
+    for item in media:
+        existing_path = None
+        if not overwrite:
+            existing_path = find_existing_file(item, output_dir, download_streams, skip_remux)
 
-    for item, path in zip(media, local_paths):
-        item.set_local_path(path)
+        item.was_skipped = existing_path is not None
+        if existing_path is None:
+            missing.append(item)
+            continue
+        item.set_local_path(existing_path)
+        logger.debug(f"Skipped pin {item.id}, '{existing_path}' already exists")
+
+    if missing:
+        dl = MediaDownloader(
+            user_agent=USER_AGENT,
+            timeout=10,
+            max_retries=3,
+            progress_callback=TqdmProgressBarCallback(description="Downloading Media"),
+        )
+        try:
+            local_paths = dl.download_concurrent(missing, output_dir, download_streams, skip_remux)
+        except Exception as e:
+            # Log the error and re-raise for CLI to handle
+            logger.error(f"Download operation failed: {type(e).__name__}: {e}")
+            raise
+        for item, path in zip(missing, local_paths):
+            item.set_local_path(path)
+    logger.info(f"Downloaded {len(missing)} media items, skipped {len(media) - len(missing)}")
+
+    for item in media:
+        path = item.local_path
+        if path is None:
+            continue
         if item.resolution is None or item.resolution == (0, 0):
             try:
                 media_storage.set_local_resolution(item, path)
@@ -86,8 +106,9 @@ def add_captions_to_file(
     output_dir: Union[str, Path],
     extension: Literal["txt", "json"] = "txt",
     verbose: bool = False,
+    overwrite: bool = False,
 ) -> None:
-    """Add captions to downloaded images and save them to a file.
+    """Save captions of downloaded images to files, keeping caption files that already exist.
 
     Args:
         images: List of PinterestMedia objects to add captions to.
@@ -96,6 +117,7 @@ def add_captions_to_file(
             'txt' for alt text in separate files,
             'json' for full image data.
         verbose: Enable verbose logging.
+        overwrite: If True, replace existing caption files.
     """
     if not isinstance(output_dir, Path):
         output_dir = Path(output_dir)
@@ -108,12 +130,19 @@ def add_captions_to_file(
         if not img.local_path:
             continue
 
+        caption_path = output_dir / f"{img.local_path.stem}.{extension}"
+        # empty file, failed write
+        has_caption = caption_path.is_file() and caption_path.stat().st_size > 0
+        if has_caption and not overwrite:
+            logger.debug(f"Kept existing caption '{caption_path}'")
+            continue
+
         if extension == "json":
-            with open(output_dir / f"{img.local_path.stem}.json", "w") as f:
+            with open(caption_path, "w") as f:
                 f.write(json.dumps(img.to_dict(), indent=4))
         elif extension == "txt":
             if img.alt:
-                with open(output_dir / f"{img.local_path.stem}.txt", "w") as f:
+                with open(caption_path, "w") as f:
                     f.write(img.alt)
             else:
                 if verbose:

@@ -80,6 +80,7 @@ cat urls.txt | pinterest-dl scrape -f - [选项]
 | `-r`, `--resolution [宽x高]`         | 最低分辨率（如 `512x512`）                           | -              |
 | `--video`                            | 下载视频流（如可用）                                 | -              |
 | `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -              |
+| `--overwrite`                        | 替换已有的文件和标题（默认跳过） | -              |
 | `--timeout [秒]`                     | 请求超时时间                                         | `10`           |
 | `--delay [秒]`                       | 请求间隔延迟                                         | `0.2`          |
 | `--cache [路径]`                     | 保存抓取结果到 JSON                                  | -              |
@@ -124,6 +125,7 @@ cat queries.txt | pinterest-dl search -f - [选项]
 | `-r`, `--resolution [宽x高]`         | 最低分辨率                                           | -              |
 | `--video`                            | 下载视频流（如可用）                                 | -              |
 | `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -              |
+| `--overwrite`                        | 替换已有的文件和标题（默认跳过） | -              |
 | `--timeout [秒]`                     | 请求超时时间                                         | `10`           |
 | `--delay [秒]`                       | 请求间隔延迟                                         | `0.2`          |
 | `--cache [路径]`                     | 保存结果到 JSON                                      | -              |
@@ -155,6 +157,26 @@ pinterest-dl download <缓存.json> [选项]
 | `-r`, `--resolution [宽x高]`         | 最低分辨率                                           | -                |
 | `--video`                            | 下载视频流（如可用）                                 | -                |
 | `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -                |
+| `--overwrite`                        | 替换已有的文件和标题（默认跳过） | -              |
 | `--caption [txt/json/metadata/none]` | 标题保存格式                                         | `none`           |
 | `--ensure-cap`                       | 要求每张图都有 alt 文本                              | -                |
 | `--verbose`                          | 调试输出                                             | -                |
+
+---
+
+### 已有文件
+
+`scrape`、`search` 和 `download` 会跳过输出目录中已保存的 Pin，因此重复运行同一命令只会下载新内容。每次运行都会输出摘要（使用 `--json` 时输出到 stderr）：
+
+```
+downloaded=12 skipped=88 (use --overwrite to replace)
+```
+
+- 按文件名（`<pin_id>.<扩展名>`）匹配。重命名或移动过的文件会重新下载。
+- `-n` 也计入跳过的 Pin：`-n 100` 检查前 100 个 Pin，而不是查找 100 个新 Pin。
+- 保留已有的 `.txt` 和 `.json` 标题文件，只写入缺少的文件。`--caption metadata` 仍会写入跳过的图片。
+- `-r` 不会删除跳过的文件。
+- 旧版本在下载中断后可能留下损坏的文件。使用 `--overwrite` 运行一次即可替换。
+
+> [!NOTE]
+> 对于音轨独立的视频，使用 `--skip-remux` 下载后，`<id>.mp4` 可能没有声音，音频另存于 `<id>_audio.mp4`。之后不使用 `--skip-remux` 再次运行时，该视频仍会被跳过。添加 `--overwrite` 可获得合并后的文件。
