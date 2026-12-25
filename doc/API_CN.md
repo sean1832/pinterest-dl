@@ -187,6 +187,11 @@ PinterestDL.add_captions_to_meta(images=downloaded_items)
 PinterestDL.add_captions_to_file(downloaded_items, output_dir, extension="txt")
 ```
 
+> [!NOTE]
+> `download_media` 会跳过 `output_dir` 中已有的文件，`add_captions_to_file` 会保留已有的标题文件。向相应函数传入 `overwrite=True` 可替换它们。
+>
+> 对于音轨独立的视频，使用 `skip_remux=True` 下载后，`<id>.mp4` 可能没有声音，音频另存于 `<id>_audio.mp4`。之后不使用 `skip_remux` 再次运行时，该视频仍会被跳过。向 `download_media` 传入 `overwrite=True` 可获得合并后的文件。
+
 #### 搜索媒体
 
 ```python

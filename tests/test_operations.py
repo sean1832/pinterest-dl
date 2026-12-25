@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from pathlib import Path
+from typing import Literal
 from unittest.mock import patch
 
 import pytest
@@ -69,3 +70,56 @@ class TestDownloadMedia:
         assert downloaded_names == ["1.jpg"]
         assert (tmp_path / "1.jpg").read_bytes() == b"new"
         assert result[0].was_skipped is False
+
+
+class TestAddCaptions:
+    """Captions fill gaps from earlier runs without replacing caption files."""
+
+    @pytest.fixture
+    def skipped_pin(self, tmp_path: Path) -> PinterestMedia:
+        """Pin whose image was saved by an earlier run."""
+        pin = _image_pin(1)
+        pin.alt = "a red chair"
+        pin.set_local_path(tmp_path / "1.jpg")
+        pin.was_skipped = True
+        return pin
+
+    @pytest.mark.parametrize("extension", ["txt", "json"])
+    def test_keeps_existing_caption_file(
+        self, skipped_pin: PinterestMedia, tmp_path: Path, extension: Literal["txt", "json"]
+    ) -> None:
+        caption_path = tmp_path / f"1.{extension}"
+        caption_path.write_text("edited by hand")
+
+        operations.add_captions_to_file([skipped_pin], tmp_path, extension)
+
+        assert caption_path.read_text() == "edited by hand"
+
+    def test_writes_missing_caption_for_skipped_pin(
+        self, skipped_pin: PinterestMedia, tmp_path: Path
+    ) -> None:
+        operations.add_captions_to_file([skipped_pin], tmp_path)
+
+        assert (tmp_path / "1.txt").read_text() == "a red chair"
+
+    def test_replaces_empty_caption_file(self, skipped_pin: PinterestMedia, tmp_path: Path) -> None:
+        (tmp_path / "1.txt").touch()
+
+        operations.add_captions_to_file([skipped_pin], tmp_path)
+
+        assert (tmp_path / "1.txt").read_text() == "a red chair"
+
+    def test_overwrite_replaces_existing_caption_file(
+        self, skipped_pin: PinterestMedia, tmp_path: Path
+    ) -> None:
+        (tmp_path / "1.txt").write_text("edited by hand")
+
+        operations.add_captions_to_file([skipped_pin], tmp_path, overwrite=True)
+
+        assert (tmp_path / "1.txt").read_text() == "a red chair"
+
+    def test_writes_metadata_for_skipped_pin(self, skipped_pin: PinterestMedia) -> None:
+        with patch.object(operations.media_storage, "write_exif_subject") as write_exif_subject:
+            operations.add_captions_to_meta([skipped_pin])
+
+        write_exif_subject.assert_called_once_with(skipped_pin, "a red chair")

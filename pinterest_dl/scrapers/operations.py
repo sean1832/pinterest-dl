@@ -106,8 +106,9 @@ def add_captions_to_file(
     output_dir: Union[str, Path],
     extension: Literal["txt", "json"] = "txt",
     verbose: bool = False,
+    overwrite: bool = False,
 ) -> None:
-    """Add captions to downloaded images and save them to a file.
+    """Save captions of downloaded images to files, keeping caption files that already exist.
 
     Args:
         images: List of PinterestMedia objects to add captions to.
@@ -116,6 +117,7 @@ def add_captions_to_file(
             'txt' for alt text in separate files,
             'json' for full image data.
         verbose: Enable verbose logging.
+        overwrite: If True, replace existing caption files.
     """
     if not isinstance(output_dir, Path):
         output_dir = Path(output_dir)
@@ -128,12 +130,19 @@ def add_captions_to_file(
         if not img.local_path:
             continue
 
+        caption_path = output_dir / f"{img.local_path.stem}.{extension}"
+        # empty file, failed write
+        has_caption = caption_path.is_file() and caption_path.stat().st_size > 0
+        if has_caption and not overwrite:
+            logger.debug(f"Kept existing caption '{caption_path}'")
+            continue
+
         if extension == "json":
-            with open(output_dir / f"{img.local_path.stem}.json", "w") as f:
+            with open(caption_path, "w") as f:
                 f.write(json.dumps(img.to_dict(), indent=4))
         elif extension == "txt":
             if img.alt:
-                with open(output_dir / f"{img.local_path.stem}.txt", "w") as f:
+                with open(caption_path, "w") as f:
                     f.write(img.alt)
             else:
                 if verbose:
