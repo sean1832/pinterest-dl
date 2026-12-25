@@ -4,7 +4,7 @@ import sys
 from contextlib import contextmanager, nullcontext
 from getpass import getpass
 from pathlib import Path
-from typing import Any, Callable, Iterator, List
+from typing import Any, Callable, Generator, List
 
 from tqdm import tqdm
 
@@ -38,7 +38,7 @@ def parse_resolution(resolution: str) -> tuple[int, int]:
 @contextmanager
 def scrape_progress(
     total: int, desc: str, disable: bool
-) -> Iterator[Callable[[PinterestMedia], None]]:
+) -> Generator[Callable[[PinterestMedia], None]]:
     """Yield an on_progress callback that drives a tqdm bar for the scrape phase.
 
     The download phase manages its own bar, so this covers scraping only. In
