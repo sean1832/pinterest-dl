@@ -2,9 +2,10 @@ import argparse
 import json
 import sys
 from contextlib import contextmanager, nullcontext
+from collections.abc import Generator
 from getpass import getpass
 from pathlib import Path
-from typing import Any, Callable, Generator, List
+from typing import Any, Callable, List
 
 from tqdm import tqdm
 

@@ -123,3 +123,13 @@ class TestAddCaptions:
             operations.add_captions_to_meta([skipped_pin])
 
         write_exif_subject.assert_called_once_with(skipped_pin, "a red chair")
+
+    def test_writes_caption_with_emoji_and_chinese(
+        self, skipped_pin: PinterestMedia, tmp_path: Path
+    ) -> None:
+        # cat emoji, Chinese for cat
+        skipped_pin.alt = "\U0001f431 \u732b"
+
+        operations.add_captions_to_file([skipped_pin], tmp_path)
+
+        assert (tmp_path / "1.txt").read_text(encoding="utf-8") == "\U0001f431 \u732b"
