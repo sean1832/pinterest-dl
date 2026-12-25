@@ -1,4 +1,7 @@
 import tempfile
+import uuid
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Union
 
@@ -12,6 +15,17 @@ from pinterest_dl.download.video.hls_processor import HlsProcessor
 
 logger = get_logger(__name__)
 
+@contextmanager
+def _partial_file(output_path: Path) -> Generator[Path]:
+    """Yield a temporary file that replaces the output path once writing is completed."""
+    # suffix last, ffmpeg picks the format from it
+    partial_name = f"{output_path.stem}.{uuid.uuid4().hex}.part{output_path.suffix}"
+    partial_path = output_path.with_name(partial_name)
+    try:
+        yield partial_path
+        partial_path.replace(output_path) # only reached when the write succeeded
+    finally:
+        partial_path.unlink(missing_ok=True) # cleanup if the write failed
 
 class HttpClient:
     def __init__(
@@ -69,9 +83,10 @@ class HttpClient:
             **kwargs: Additional keyword arguments to be passed to the request.
         """
         with self.get(url, stream=True, **kwargs) as response:
-            with open(output_path, "wb") as file:
-                for chunk in response.iter_content(chunk_size=chunk_size):
-                    file.write(chunk)
+            with _partial_file(Path(output_path)) as partial_path:
+                with open(partial_path, "wb") as file:
+                    for chunk in response.iter_content(chunk_size=chunk_size):
+                        file.write(chunk)
 
     def download_streams(
         self, url: str, output_path: Union[str, Path], skip_remux: bool = False
@@ -100,12 +115,12 @@ class HttpClient:
             playlist = self.hls_processor.fetch_playlist(video_url)
 
         if skip_remux:
-            final = self._download_track(playlist, video_url, output_path)
+            # audio first, so an existing video means both tracks are saved
             if audio_url is not None:
                 audio_path = output_path.with_name(f"{output_path.stem}_audio")
                 audio_playlist = self.hls_processor.fetch_playlist(audio_url)
                 self._download_track(audio_playlist, audio_url, audio_path)
-            return final
+            return self._download_track(playlist, video_url, output_path)
 
         with tempfile.TemporaryDirectory() as td:
             temp_dir = Path(td)
@@ -116,11 +131,14 @@ class HttpClient:
                 audio_file = self._download_track(audio_playlist, audio_url, temp_dir / "audio")
 
             output_mp4 = output_path.with_suffix(".mp4")
-            try:
-                self.hls_processor.remux_to_mp4(video_file, output_mp4, audio_file=audio_file)
-            except Exception:
-                logger.warning("Remux failed, re-encoding video (this may take longer)...")
-                self.hls_processor.reencode_to_mp4(video_file, output_mp4, audio_file=audio_file)
+            with _partial_file(output_mp4) as partial_mp4:
+                try:
+                    self.hls_processor.remux_to_mp4(video_file, partial_mp4, audio_file=audio_file)
+                except Exception:
+                    logger.warning("Remux failed, re-encoding video (this may take longer)...")
+                    self.hls_processor.reencode_to_mp4(
+                        video_file, partial_mp4, audio_file=audio_file
+                    )
             return output_mp4
 
     def _download_track(self, playlist: m3u8.M3U8, playlist_url: str, output_path: Path) -> Path:
@@ -163,7 +181,8 @@ class HttpClient:
             # fMP4 (has init) -> .mp4. Plain TS (no init) -> .ts
             suffix = ".mp4" if init is not None else ".ts"
             track_path = output_path.with_suffix(suffix)
-            self.hls_processor.concat_to_ts(segment_paths, track_path)
+            with _partial_file(track_path) as partial_path:
+                self.hls_processor.concat_to_ts(segment_paths, partial_path)
             return track_path
 
     @staticmethod
