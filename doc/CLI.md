@@ -190,7 +190,7 @@ downloaded=12 skipped=88 (use --overwrite to replace)
 
 - Human-readable text is suppressed; a single JSON object is written to stdout on completion.
 - Errors are written to stderr as `{"error": <message>}`, so stdout stays clean for piping.
-- Without `-o`/`--output`, no files are downloaded -- only metadata is returned. With `--output`, files are downloaded and each item gains a `local_path`.
+- For `scrape` and `search`, no files are downloaded without `-o`/`--output` -- only metadata is returned. With `--output`, files are downloaded and each item gains a `local_path`. `download` always downloads, to `./<json_filename>` by default.
 - `--cache` still writes the cache file in JSON mode.
 
 Output shape:

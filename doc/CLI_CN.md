@@ -53,11 +53,20 @@ pinterest-dl login -o cookies.json
 
 ### 2. scrape - 抓取
 
-从单个/多个 Pinterest URL 或文件列表抓取媒体。
+下载单个 Pin（可用相关 Pin 补足 `-n` 数量），或抓取画板/分区 URL。
 
 ```bash
 # 单个或多个 URL：
 pinterest-dl scrape <url1> <url2> ...
+
+# 单个 Pin（返回该 Pin 本身）：
+pinterest-dl scrape <pin_url>
+
+# 该 Pin 加相关 Pin（1 个 Pin + 4 个相关 Pin = 共 5 个）：
+pinterest-dl scrape <pin_url> -n 5
+
+# 只下载相关 Pin，不含该 Pin 本身：
+pinterest-dl scrape <pin_url> -n 5 --related-only
 
 # 从文件（每行一个 URL）：
 pinterest-dl scrape -f urls.txt [选项]
@@ -95,6 +104,9 @@ cat urls.txt | pinterest-dl scrape -f - [选项]
 | `--incognito`                        | 无痕模式（浏览器模式）                               | -              |
 | `--json`                             | 向 stdout 输出结构化 JSON，代替普通文本              | -              |
 | `--verbose`                          | 调试输出                                             | -              |
+
+> [!TIP]
+> 对于 Pin 链接，`scrape` 会返回该 Pin 本身，并用相关 Pin 补足 `-n` 的数量。使用 `--related-only` 可跳过该 Pin，只下载推荐内容。
 
 ---
 
@@ -184,3 +196,29 @@ downloaded=12 skipped=88 (use --overwrite to replace)
 
 > [!NOTE]
 > 对于音轨独立的视频，使用 `--skip-remux` 下载后，`<id>.mp4` 可能没有声音，音频另存于 `<id>_audio.mp4`。之后不使用 `--skip-remux` 再次运行时，该视频仍会被跳过。添加 `--overwrite` 可获得合并后的文件。
+
+---
+
+### JSON 输出（`--json`）
+
+`scrape`、`search` 和 `download` 支持 `--json`，用于输出机器可读的结果。启用后：
+
+- 不再输出普通文本，完成时向 stdout 写入一个 JSON 对象。
+- 错误以 `{"error": <message>}` 的形式写入 stderr，因此 stdout 可直接用于管道。
+- `scrape` 和 `search` 未指定 `-o`/`--output` 时不下载文件，只返回元数据。指定后会下载文件，并为每一项添加 `local_path`。`download` 始终会下载文件，默认保存到 `./<json文件名>`。
+- `--cache` 在 JSON 模式下仍会写入缓存文件。
+
+输出结构：
+
+```jsonc
+// scrape / search
+{"command": "scrape", "results": [{"input": "<url>", "items": [ ... ]}]}
+
+// download
+{"command": "download", "input": "cache.json", "items": [ ... ]}
+```
+
+```bash
+# 将抓取的元数据传给 jq，不下载任何文件
+pinterest-dl scrape "<pin_url>" -n 10 --json | jq '.results[0].items[].src'
+```
