@@ -65,13 +65,43 @@ class HlsProcessor:
         Returns:
             str: The URL of the resolved variant playlist.
         """
+        best = self._select_best_variant(playlist)
+        return urljoin(base_uri, best.uri)
+
+    def resolve_audio(self, playlist: m3u8.M3U8, base_uri: str) -> Optional[str]:
+        """Resolve the separate audio playlist that belongs to the best variant.
+
+        Args:
+            playlist (m3u8.M3U8): The master playlist.
+            base_uri (str): The base URI for resolving relative URLs.
+
+        Raises:
+            HlsDownloadError: If no suitable variant playlist is found.
+
+        Returns:
+            Optional[str]: The URL of the audio playlist, or None if the variant has no separate audio.
+        """
+        best = self._select_best_variant(playlist)
+        audio_uris: List[str] = []
+        for media in best.media:
+            if media.type != "AUDIO" or not media.uri:
+                continue  # no URI, audio already inside the variant
+            if media.default == "YES":
+                return urljoin(base_uri, media.uri)
+            audio_uris.append(media.uri)
+        if not audio_uris:
+            return None
+        return urljoin(base_uri, audio_uris[0])
+
+    @staticmethod
+    def _select_best_variant(playlist: m3u8.M3U8) -> m3u8.Playlist:
+        """Select the variant with the highest bandwidth."""
         if not playlist.playlists:
             raise HlsDownloadError("No variant playlists available to resolve")
-        best = max(
+        return max(
             (p for p in playlist.playlists if p.stream_info and p.stream_info.bandwidth),
             key=lambda p: p.stream_info.bandwidth or 0,
         )
-        return urljoin(base_uri, best.uri)
 
     def get_init_section(self, playlist: m3u8.M3U8, base_uri: str) -> Optional[SegmentInfo]:
         """Get the initialization section data if present.
@@ -271,12 +301,15 @@ class HlsProcessor:
             for seg_path in segment_paths:
                 out.write(seg_path.read_bytes())
 
-    def remux_to_mp4(self, input_file: Path, output_mp4: Path) -> None:
-        """Concatenate segments and remux to MP4 using ffmpeg (stream copy, no re-encode).
+    def remux_to_mp4(
+        self, input_file: Path, output_mp4: Path, audio_file: Optional[Path] = None
+    ) -> None:
+        """Remux concatenated segments to MP4 using ffmpeg (stream copy, no re-encode).
 
         Args:
-            input_file (Path): Path to the concatenated input .ts file.
+            input_file (Path): Path to the concatenated input file.
             output_mp4 (Path): Path to the output MP4 file.
+            audio_file (Optional[Path]): Path to the separate audio track, if any.
 
         Raises:
             HlsDownloadError: If ffmpeg remux fails.
@@ -287,8 +320,7 @@ class HlsProcessor:
                 "-y",
                 "-loglevel",
                 "info",
-                "-i",
-                input_file.absolute().as_posix(),
+                *self._input_args(input_file, audio_file),
                 "-c",
                 "copy",
                 output_mp4.absolute().as_posix(),
@@ -297,13 +329,20 @@ class HlsProcessor:
         )
 
     # TODO: Expose reencode_to_mp4 via CLI flag (e.g. --reencode) for guaranteed mp4 output
-    def reencode_to_mp4(self, input_file: Path, output_mp4: Path, crf: int = 23) -> None:
-        """Concatenate segments and re-encode to MP4 using ffmpeg (slower but more compatible).
+    def reencode_to_mp4(
+        self,
+        input_file: Path,
+        output_mp4: Path,
+        crf: int = 23,
+        audio_file: Optional[Path] = None,
+    ) -> None:
+        """Re-encode concatenated segments to MP4 using ffmpeg (slower but more compatible).
 
         Args:
-            input_file (Path): Path to the concatenated input .ts file.
+            input_file (Path): Path to the concatenated input file.
             output_mp4 (Path): Path to the output MP4 file.
             crf (int): The CRF value for x264 encoding (lower is better quality, default 23).
+            audio_file (Optional[Path]): Path to the separate audio track, if any.
 
         Raises:
             HlsDownloadError: If ffmpeg re-encode fails.
@@ -314,8 +353,7 @@ class HlsProcessor:
                 "-y",
                 "-loglevel",
                 "info",
-                "-i",
-                input_file.absolute().as_posix(),
+                *self._input_args(input_file, audio_file),
                 "-c:v",
                 "libx264",
                 "-preset",
@@ -330,6 +368,16 @@ class HlsProcessor:
             ],
             "re-encode to mp4",
         )
+
+    @staticmethod
+    def _input_args(input_file: Path, audio_file: Optional[Path]) -> List[str]:
+        """Build the ffmpeg input arguments for a video and its optional audio track."""
+        args = ["-i", input_file.absolute().as_posix()]
+        if audio_file is None:
+            return args
+        args += ["-i", audio_file.absolute().as_posix()]
+        args += ["-map", "0:v", "-map", "1:a"]  # video from first input, audio from second
+        return args
 
     def _run_cmd(self, cmd: List[str], phase: str) -> None:
         """Run ffmpeg command and raise detailed error on failure."""

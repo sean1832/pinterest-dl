@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 from typing import List, Union
 
+import m3u8
 import requests
 import requests.adapters
 from urllib3.util.retry import Retry
@@ -80,24 +81,63 @@ class HttpClient:
         Args:
             url (str): The URL to download the stream from.
             output_path (Union[str, Path]): The file path where the stream will be saved.
-            skip_remux (bool): If True, output raw .ts file without ffmpeg remux.
+            skip_remux (bool): If True, output the raw stream without ffmpeg remux. A separate
+                audio track is saved next to the video as '<name>_audio'.
 
         Returns:
-            Path: The actual output path (may differ from input if skip_remux changes extension).
+            Path: The actual output path of the video (may differ from input if skip_remux changes extension).
         """
         output_path = Path(output_path)
 
-        # fetch and resolve playlist
+        # fetch and resolve playlists
+        video_url = url
+        audio_url = None
         playlist = self.hls_processor.fetch_playlist(url)
-        base_uri = playlist.base_uri or url.rsplit("/", 1)[0] + "/"
         if playlist.is_variant:
-            media_url = self.hls_processor.resolve_variant(playlist, base_uri)
-            playlist = self.hls_processor.fetch_playlist(media_url)
-            base_uri = playlist.base_uri or media_url.rsplit("/", 1)[0] + "/"
+            base_uri = self._resolve_base_uri(playlist, url)
+            video_url = self.hls_processor.resolve_variant(playlist, base_uri)
+            audio_url = self.hls_processor.resolve_audio(playlist, base_uri)
+            playlist = self.hls_processor.fetch_playlist(video_url)
 
-        # enumerate segments
+        if skip_remux:
+            final = self._download_track(playlist, video_url, output_path)
+            if audio_url is not None:
+                audio_path = output_path.with_name(f"{output_path.stem}_audio")
+                audio_playlist = self.hls_processor.fetch_playlist(audio_url)
+                self._download_track(audio_playlist, audio_url, audio_path)
+            return final
+
+        with tempfile.TemporaryDirectory() as td:
+            temp_dir = Path(td)
+            video_file = self._download_track(playlist, video_url, temp_dir / "video")
+            audio_file = None
+            if audio_url is not None:
+                audio_playlist = self.hls_processor.fetch_playlist(audio_url)
+                audio_file = self._download_track(audio_playlist, audio_url, temp_dir / "audio")
+
+            output_mp4 = output_path.with_suffix(".mp4")
+            try:
+                self.hls_processor.remux_to_mp4(video_file, output_mp4, audio_file=audio_file)
+            except Exception:
+                logger.warning("Remux failed, re-encoding video (this may take longer)...")
+                self.hls_processor.reencode_to_mp4(video_file, output_mp4, audio_file=audio_file)
+            return output_mp4
+
+    def _download_track(self, playlist: m3u8.M3U8, playlist_url: str, output_path: Path) -> Path:
+        """Download every segment of a media playlist into one file.
+
+        Args:
+            playlist (m3u8.M3U8): The media playlist of a single track.
+            playlist_url (str): The URL the playlist was fetched from.
+            output_path (Path): The output path, the suffix is set from the stream format.
+
+        Returns:
+            Path: The path of the written file.
+        """
+        base_uri = self._resolve_base_uri(playlist, playlist_url)
         init = self.hls_processor.get_init_section(playlist, base_uri)
         segments = self.hls_processor.enumerate_segments(playlist, base_uri)
+
         with tempfile.TemporaryDirectory() as td:
             temp_dir = Path(td)
             segment_paths: List[Path] = []
@@ -122,20 +162,11 @@ class HttpClient:
 
             # fMP4 (has init) -> .mp4. Plain TS (no init) -> .ts
             suffix = ".mp4" if init is not None else ".ts"
+            track_path = output_path.with_suffix(suffix)
+            self.hls_processor.concat_to_ts(segment_paths, track_path)
+            return track_path
 
-            if skip_remux:
-                final = output_path.with_suffix(suffix)
-                self.hls_processor.concat_to_ts(
-                    segment_paths, final
-                )  # binary concat straight to output
-                return final
-
-            combined = temp_dir / f"combined{suffix}"
-            self.hls_processor.concat_to_ts(segment_paths, combined)
-            output_mp4 = output_path.with_suffix(".mp4")
-            try:
-                self.hls_processor.remux_to_mp4(combined, output_mp4)
-            except Exception:
-                logger.warning("Remux failed, re-encoding video (this may take longer)...")
-                self.hls_processor.reencode_to_mp4(combined, output_mp4)
-            return output_mp4
+    @staticmethod
+    def _resolve_base_uri(playlist: m3u8.M3U8, playlist_url: str) -> str:
+        """Resolve the base URI for relative URLs in a playlist."""
+        return playlist.base_uri or playlist_url.rsplit("/", 1)[0] + "/"

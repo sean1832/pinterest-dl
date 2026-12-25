@@ -79,7 +79,7 @@ cat urls.txt | pinterest-dl scrape -f - [选项]
 | `-n`, `--num [数量]`                 | 最大下载数量                                         | `100`          |
 | `-r`, `--resolution [宽x高]`         | 最低分辨率（如 `512x512`）                           | -              |
 | `--video`                            | 下载视频流（如可用）                                 | -              |
-| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始 .ts 文件（无需 ffmpeg） | -              |
+| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -              |
 | `--timeout [秒]`                     | 请求超时时间                                         | `10`           |
 | `--delay [秒]`                       | 请求间隔延迟                                         | `0.2`          |
 | `--cache [路径]`                     | 保存抓取结果到 JSON                                  | -              |
@@ -123,7 +123,7 @@ cat queries.txt | pinterest-dl search -f - [选项]
 | `-n`, `--num [数量]`                 | 最大下载数量                                         | `100`          |
 | `-r`, `--resolution [宽x高]`         | 最低分辨率                                           | -              |
 | `--video`                            | 下载视频流（如可用）                                 | -              |
-| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始 .ts 文件（无需 ffmpeg） | -              |
+| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -              |
 | `--timeout [秒]`                     | 请求超时时间                                         | `10`           |
 | `--delay [秒]`                       | 请求间隔延迟                                         | `0.2`          |
 | `--cache [路径]`                     | 保存结果到 JSON                                      | -              |
@@ -154,7 +154,7 @@ pinterest-dl download <缓存.json> [选项]
 | `-o`, `--output [目录]`              | 保存目录                                             | `./<json文件名>` |
 | `-r`, `--resolution [宽x高]`         | 最低分辨率                                           | -                |
 | `--video`                            | 下载视频流（如可用）                                 | -                |
-| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始 .ts 文件（无需 ffmpeg） | -                |
+| `--skip-remux`                       | 跳过 ffmpeg 转封装，输出原始流（无需 ffmpeg）。独立音轨另存为 `<id>_audio` | -                |
 | `--caption [txt/json/metadata/none]` | 标题保存格式                                         | `none`           |
 | `--ensure-cap`                       | 要求每张图都有 alt 文本                              | -                |
 | `--verbose`                          | 调试输出                                             | -                |
