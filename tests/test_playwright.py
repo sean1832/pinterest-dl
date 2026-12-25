@@ -5,10 +5,14 @@ including browser initialization, cookie handling, and scraper operations.
 """
 
 import warnings
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from pinterest_dl import PinterestDL
+from pinterest_dl.domain.media import PinterestMedia
+from pinterest_dl.download.http_client import HttpClient
 from pinterest_dl.scrapers import PlaywrightScraper
 
 
@@ -147,3 +151,35 @@ class TestPlaywrightScraperMethods:
         """Test that PlaywrightScraper.create() factory method exists."""
         assert hasattr(PlaywrightScraper, "create")
         assert callable(PlaywrightScraper.create)
+
+
+class TestPlaywrightExistingFiles:
+    """Browser mode skips existing files unless overwrite is set."""
+
+    @pytest.mark.parametrize(("overwrite", "content"), [(False, "old"), (True, "new")])
+    def test_replaces_existing_files_only_with_overwrite(
+        self, tmp_path: Path, overwrite: bool, content: str
+    ) -> None:
+        (tmp_path / "1.jpg").write_text("old")
+        (tmp_path / "1.txt").write_text("old")
+        pin = PinterestMedia(
+            id=1,
+            src="https://i.pinimg.com/originals/1.jpg",
+            alt="new",
+            origin=None,
+            resolution=(800, 1200),
+        )
+
+        def download_blob(url: str, output_path: Path, chunk_size: int) -> None:
+            output_path.write_text("new")
+
+        scraper = PlaywrightScraper.__new__(PlaywrightScraper)  # no browser launch
+        scraper.verbose = False
+        with (
+            patch.object(scraper, "scrape", return_value=[pin]),
+            patch.object(HttpClient, "download_blob", side_effect=download_blob),
+        ):
+            scraper.scrape_and_download("url", tmp_path, 1, caption="txt", overwrite=overwrite)
+
+        assert (tmp_path / "1.jpg").read_text() == content
+        assert (tmp_path / "1.txt").read_text() == content

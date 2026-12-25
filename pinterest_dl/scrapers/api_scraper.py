@@ -225,6 +225,7 @@ class ApiScraper:
         caption_from_title: bool = False,
         delay: float = 0.2,
         on_progress: Optional[Callable[[PinterestMedia], None]] = None,
+        overwrite: bool = False,
     ) -> Optional[List[PinterestMedia]]:
         """Scrape pins from Pinterest and download images.
 
@@ -248,6 +249,7 @@ class ApiScraper:
             caption_from_title (bool): Use the image title as the caption.
             delay (float): Delay in seconds between requests.
             on_progress (Optional[Callable[[PinterestMedia], None]]): Optional callback invoked with each scraped media item for progress reporting.
+            overwrite (bool): If True, replace files and captions that already exist. Skipped by default.
 
         Returns:
             Optional[List[PinterestMedia]]: List of downloaded PinterestMedia objects.
@@ -261,7 +263,13 @@ class ApiScraper:
             on_progress=on_progress,
         )
         return self._download_and_save(
-            scraped_outputs, output_dir, download_streams, skip_remux, cache_path, caption
+            scraped_outputs,
+            output_dir,
+            download_streams,
+            skip_remux,
+            cache_path,
+            caption,
+            overwrite,
         )
 
     def related_and_download(
@@ -277,6 +285,7 @@ class ApiScraper:
         caption_from_title: bool = False,
         delay: float = 0.2,
         on_progress: Optional[Callable[[PinterestMedia], None]] = None,
+        overwrite: bool = False,
     ) -> Optional[List[PinterestMedia]]:
         """Scrape related pins from a pin URL and download them."""
         scraped_outputs = self.related(
@@ -288,7 +297,13 @@ class ApiScraper:
             on_progress=on_progress,
         )
         return self._download_and_save(
-            scraped_outputs, output_dir, download_streams, skip_remux, cache_path, caption
+            scraped_outputs,
+            output_dir,
+            download_streams,
+            skip_remux,
+            cache_path,
+            caption,
+            overwrite,
         )
 
     def search_and_download(
@@ -304,6 +319,7 @@ class ApiScraper:
         delay: float = 0.2,
         caption_from_title: bool = False,
         on_progress: Optional[Callable[[PinterestMedia], None]] = None,
+        overwrite: bool = False,
     ) -> Optional[List[PinterestMedia]]:
         """Search for images on Pinterest and download them.
 
@@ -322,6 +338,7 @@ class ApiScraper:
                 - 'none' skips captions
             delay (float): Delay in seconds between requests.
             on_progress (Optional[Callable[[PinterestMedia], None]]): Optional callback invoked with each scraped media item for progress reporting.
+            overwrite (bool): If True, replace files and captions that already exist. Skipped by default.
 
         Returns:
             Optional[List[PinterestMedia]]: List of downloaded PinterestMedia objects.
@@ -335,7 +352,13 @@ class ApiScraper:
             on_progress=on_progress,
         )
         return self._download_and_save(
-            scraped_outputs, output_dir, download_streams, skip_remux, cache_path, caption
+            scraped_outputs,
+            output_dir,
+            download_streams,
+            skip_remux,
+            cache_path,
+            caption,
+            overwrite,
         )
 
     def iter_scrape(
@@ -756,6 +779,7 @@ class ApiScraper:
         skip_remux: bool,
         cache_path: Optional[Union[str, Path]],
         caption: Literal["txt", "json", "metadata", "none"],
+        overwrite: bool,
     ) -> Optional[List[PinterestMedia]]:
         """Download scraped media and optionally save captions.
 
@@ -769,6 +793,7 @@ class ApiScraper:
             skip_remux: If True, output raw .ts file without ffmpeg remux.
             cache_path: Path to cache scraped data as json.
             caption: Caption mode for downloaded images.
+            overwrite: If True, replace files and captions that already exist.
 
         Returns:
             List of downloaded PinterestMedia objects, or None if output_dir is None.
@@ -789,7 +814,7 @@ class ApiScraper:
 
         try:
             downloaded_items = operations.download_media(
-                scraped_outputs, output_dir, download_streams, skip_remux
+                scraped_outputs, output_dir, download_streams, skip_remux, overwrite
             )
         except Exception as e:
             logger.error(f"Failed to download media: {e}", exc_info=self.verbose)
@@ -797,7 +822,9 @@ class ApiScraper:
 
         if caption in ("txt", "json"):
             try:
-                operations.add_captions_to_file(downloaded_items, output_dir, caption, self.verbose)
+                operations.add_captions_to_file(
+                    downloaded_items, output_dir, caption, self.verbose, overwrite
+                )
             except Exception as e:
                 logger.error(f"Failed to add captions to file: {e}", exc_info=self.verbose)
                 raise

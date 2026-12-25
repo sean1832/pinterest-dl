@@ -195,6 +195,7 @@ class PlaywrightScraper:
         min_resolution: Optional[Tuple[int, int]] = None,
         cache_path: Optional[Union[str, Path]] = None,
         caption: Literal["txt", "json", "metadata", "none"] = "none",
+        overwrite: bool = False,
     ) -> Optional[List[PinterestMedia]]:
         """Scrape pins from Pinterest and download images.
 
@@ -205,6 +206,7 @@ class PlaywrightScraper:
             min_resolution: Minimum resolution for pruning (width, height).
             cache_path: Path to cache scraped data as JSON.
             caption: Caption mode for downloaded images.
+            overwrite: If True, replace files and captions that already exist. Skipped by default.
 
         Returns:
             List of downloaded PinterestMedia objects, or None if no output_dir.
@@ -226,11 +228,15 @@ class PlaywrightScraper:
         if not output_dir:
             return None
 
-        downloaded_imgs = operations.download_media(scraped_imgs, output_dir, False)
+        downloaded_imgs = operations.download_media(
+            scraped_imgs, output_dir, download_streams=False, overwrite=overwrite
+        )
         kept_imgs = operations.prune_images(downloaded_imgs, min_resolution, self.verbose)
 
         if caption == "txt" or caption == "json":
-            operations.add_captions_to_file(kept_imgs, output_dir, caption, self.verbose)
+            operations.add_captions_to_file(
+                kept_imgs, output_dir, caption, self.verbose, overwrite
+            )
         elif caption == "metadata":
             operations.add_captions_to_meta(kept_imgs, self.verbose)
         elif caption != "none":

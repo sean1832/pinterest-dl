@@ -187,7 +187,7 @@ PinterestDL.add_captions_to_file(downloaded_items, output_dir, extension="txt")
 ```
 
 > [!NOTE]
-> `download_media` skips files already in `output_dir`, and `add_captions_to_file` keeps existing caption files. Pass `overwrite=True` to either function to replace them.
+> `download_media` skips files already in `output_dir`, and `add_captions_to_file` keeps existing caption files. Pass `overwrite=True` to either function to replace them. `scrape_and_download`, `related_and_download` and `search_and_download` accept it too, and apply it to both.
 >
 > For videos with separate audio, a run with `skip_remux=True` can leave a silent `<id>.mp4` next to `<id>_audio.mp4`. A later run without `skip_remux` still skips that video. Pass `overwrite=True` to `download_media` to get the merged file.
 
